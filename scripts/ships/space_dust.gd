@@ -8,6 +8,7 @@
 #       船移動時超出邊界的微塵會從另一側繞回來，所以不管飛多遠周圍都有微塵。
 extends Node3D
 
+var _ship: Node3D
 var _instance: MultiMeshInstance3D
 var _multimesh: MultiMesh
 var _offsets: PackedVector3Array = PackedVector3Array()
@@ -16,6 +17,12 @@ var _field_size_m: float = 1.0
 
 
 func _ready() -> void:
+	# 先記住船（上一層節點）。開了 top_level 之後 get_parent_node_3d() 會回傳 null，所以要用 get_parent()。
+	_ship = get_parent() as Node3D
+	if _ship == null:
+		push_error("SpaceDust 必須放在 PlayerShip 底下（上一層要是 Node3D）。")
+		set_process(false)
+		return
 	# top_level：不跟著船旋轉或移動，微塵位置直接用世界座標計算。
 	top_level = true
 	global_transform = Transform3D.IDENTITY
@@ -59,7 +66,7 @@ func _build() -> void:
 
 
 func _process(_delta: float) -> void:
-	var center: Vector3 = get_parent_node_3d().global_position
+	var center: Vector3 = _ship.global_position
 	var half := Vector3.ONE * (_field_size_m * 0.5)
 	for i in _count:
 		var rel: Vector3 = _offsets[i] - center
