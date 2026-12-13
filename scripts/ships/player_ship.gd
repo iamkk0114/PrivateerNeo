@@ -13,6 +13,11 @@
 #   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist
 #
 # 座標：Godot 的「前方」是 -Z，所以船頭朝向本節點的 -Z 軸。
+#
+# 飛行輔助（慣性阻尼）的物理設定：
+#   - 轉向靠機身多處成對的姿態噴嘴，只產生旋轉力矩，淨推力為 0，所以轉機頭不會改變速度與軌道。
+#   - 輔助開：電腦用推進器消除「不在船頭方向的速度」，推進器力道有上限（assist_accel_mps2）。
+#   - 輔助關（按 C）：主引擎熄火、油門歸 0，依慣性滑行；要加速需按 W 再點火，推力沿船頭方向。
 extends CharacterBody3D
 
 ## 要讀哪一艘船的數值（對應 data/ships/ 的檔內 "id"）。
@@ -77,6 +82,9 @@ func set_flight_assist(enabled: bool) -> void:
 		speed_mps = maxf(velocity.dot(-global_transform.basis.z), 0.0)
 		if _max_speed_mps > 0.0:
 			throttle = clampf(speed_mps / _max_speed_mps, 0.0, 1.0)
+	else:
+		# 主引擎熄火：油門歸 0，之後只靠慣性移動。
+		throttle = 0.0
 	print_debug("飛行輔助：%s" % ("開" if flight_assist else "關"))
 
 
@@ -117,7 +125,7 @@ func _physics_process(delta: float) -> void:
 		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
 		velocity = velocity.move_toward(forward * speed_mps, _assist_accel_mps2 * delta)
 	else:
-		# 輔助關：油門變成推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
+		# 輔助關：油門變成主引擎推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
 		velocity += forward * (throttle * _accel_mps2 * delta)
 		velocity = velocity.limit_length(_max_speed_mps)
 		speed_mps = maxf(velocity.dot(forward), 0.0)
