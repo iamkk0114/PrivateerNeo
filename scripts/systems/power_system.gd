@@ -7,6 +7,7 @@
 #   - data/ships/<ship_id>.json 的 capacitor_e，以及各分區 equipment 清單
 #   - data/equipment.json 中設備的 output_e_per_s（反應爐出力，加總）
 #   - data/power.json 的 fixed_load_e_per_s、engine_cruise_e_per_s、engine_full_e_per_s
+#   - data/equipment.json 的 afterburner.energy_e_per_s（後燃器啟動時每秒額外耗電）
 #
 # 單位：能量 E（整數意義，內部用 float 方便每幀累積）。
 class_name PowerSystem
@@ -20,10 +21,13 @@ var capacitor_max_e: float = 0.0
 var reactor_output_e_per_s: float = 0.0
 ## 引擎目前是否全力運轉（加速或急轉）。由玩家船每幀設定，影響引擎耗電。
 var engine_full: bool = false
+## 後燃器是否啟動。由玩家船每幀設定；啟動時每秒額外扣 afterburner.energy_e_per_s。
+var afterburner_active: bool = false
 
 var _fixed_load_e_per_s: float = 0.0
 var _engine_cruise_e_per_s: float = 0.0
 var _engine_full_e_per_s: float = 0.0
+var _afterburner_e_per_s: float = 0.0
 
 
 func _ready() -> void:
@@ -52,12 +56,16 @@ func _apply_data(initial: bool) -> void:
 	_engine_cruise_e_per_s = float(power.get("engine_cruise_e_per_s", 0.0))
 	_engine_full_e_per_s = float(power.get("engine_full_e_per_s", 0.0))
 
+	_afterburner_e_per_s = float(DataDB.get_equipment("afterburner").get("energy_e_per_s", 0.0))
+
 	capacitor_e = capacitor_max_e * ratio
 
 
 func _physics_process(delta: float) -> void:
 	var engine_e_per_s: float = _engine_full_e_per_s if engine_full else _engine_cruise_e_per_s
 	var net_e_per_s: float = reactor_output_e_per_s - _fixed_load_e_per_s - engine_e_per_s
+	if afterburner_active:
+		net_e_per_s -= _afterburner_e_per_s
 	capacitor_e = clampf(capacitor_e + net_e_per_s * delta, 0.0, capacitor_max_e)
 
 

@@ -10,8 +10,9 @@
 #   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s、
 #   bank_max_deg、bank_smooth_per_s、assist_accel_mps2、
 #   assist_recover_accel_mps2、assist_fine_range_mps
+#   data/equipment.json 的 afterburner：max_speed_mult、accel_mult、turn_rate_mult（階段 0 視為已安裝）
 # 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
-#   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist
+#   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist、afterburner（Shift）
 #
 # 座標：Godot 的「前方」是 -Z，所以船頭朝向本節點的 -Z 軸。
 #
@@ -20,6 +21,9 @@
 #   - 輔助開：電腦消除「不在船頭方向的速度」，分兩段力道：
 #       速度偏差小於 assist_fine_range_mps（平常轉彎）：慣性補償器即時修正，力道 assist_accel_mps2，手感像開車。
 #       偏差大（例如全速倒退時重新開啟）：只能靠推進器慢慢修，力道 assist_recover_accel_mps2，需要數秒。
+#   - 後燃器（按住 Shift）：最高速度、加速度提高，轉向變慢，每秒大量耗電；電容見底自動關閉，
+#     放開 Shift 後才能再次啟動。關閉後超過最高速度的動量不會憑空消失：輔助開時以加速度慢慢降回，
+#     輔助關時依慣性滑行（沒有阻力）。
 #   - 輔助關（按 C）：主引擎熄火、油門歸 0，依慣性滑行；要加速需按 W 再點火，推力沿船頭方向。
 extends CharacterBody3D
 
@@ -32,6 +36,8 @@ var throttle: float = 0.0
 var speed_mps: float = 0.0
 ## 飛行輔助（慣性阻尼）。開：速度永遠沿船頭方向，像開車；關：保留動量，可以甩尾與側滑。
 var flight_assist: bool = true
+## 後燃器目前是否啟動（按住 Shift 且電容未見底）。
+var afterburner_active: bool = false
 
 var _max_speed_mps: float = 0.0
 var _accel_mps2: float = 0.0
@@ -57,6 +63,12 @@ var _bank_deg: float = 0.0
 # 電力系統（子節點 PowerSystem）。沒有這個節點時不計耗電。
 @onready var _power: PowerSystem = get_node_or_null("PowerSystem")
 var _assist_recover_energy_e_per_mps: float = 0.0
+# 後燃器倍率（讀自 equipment.json 的 afterburner）。
+var _ab_max_speed_mult: float = 1.0
+var _ab_accel_mult: float = 1.0
+var _ab_turn_rate_mult: float = 1.0
+# 電容見底後鎖住後燃器，必須放開按鍵才會解鎖，避免電容在零附近一直抖動啟停。
+var _ab_locked: bool = false
 
 
 func _ready() -> void:
@@ -80,6 +92,10 @@ func _apply_data() -> void:
 	_assist_recover_accel_mps2 = float(flight.get("assist_recover_accel_mps2", 100.0))
 	_assist_fine_range_mps = float(flight.get("assist_fine_range_mps", 60.0))
 	_assist_recover_energy_e_per_mps = float(DataDB.get_power().get("assist_recover_energy_e_per_mps", 0.0))
+	var ab: Dictionary = DataDB.get_equipment("afterburner")
+	_ab_max_speed_mult = float(ab.get("max_speed_mult", 1.0))
+	_ab_accel_mult = float(ab.get("accel_mult", 1.0))
+	_ab_turn_rate_mult = float(ab.get("turn_rate_mult", 1.0))
 	_bank_max_deg = float(flight.get("bank_max_deg", 0.0))
 	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
@@ -104,6 +120,18 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_flight_assist"):
 		set_flight_assist(not flight_assist)
 
+	# 後燃器：按住 Shift 啟動；電容見底就自動關閉並鎖住，放開 Shift 才解鎖。
+	var ab_wanted: bool = Input.is_action_pressed("afterburner")
+	if not ab_wanted:
+		_ab_locked = false
+	afterburner_active = ab_wanted and not _ab_locked
+	if afterburner_active and _power != null and _power.capacitor_e <= 0.5:
+		_ab_locked = true
+		afterburner_active = false
+	var max_speed_mps: float = _max_speed_mps * (_ab_max_speed_mult if afterburner_active else 1.0)
+	var accel_mps2: float = _accel_mps2 * (_ab_accel_mult if afterburner_active else 1.0)
+	var turn_rate_dps: float = _turn_rate_dps * (_ab_turn_rate_mult if afterburner_active else 1.0)
+
 	# W 加油門、S 減油門；按住時油門連續增減。
 	var throttle_axis: float = Input.get_axis("throttle_down", "throttle_up")
 	throttle = clampf(throttle + throttle_axis * _throttle_change_per_s * delta, 0.0, 1.0)
@@ -116,7 +144,7 @@ func _physics_process(delta: float) -> void:
 	_pitch = move_toward(_pitch, Input.get_axis("pitch_down", "pitch_up"), ramp_step)
 	_roll = move_toward(_roll, Input.get_axis("roll_right", "roll_left"), ramp_step)
 
-	var turn_step: float = deg_to_rad(_turn_rate_dps) * delta
+	var turn_step: float = deg_to_rad(turn_rate_dps) * delta
 	rotate_object_local(Vector3.UP, _yaw * turn_step)
 	rotate_object_local(Vector3.RIGHT, _pitch * turn_step)
 	rotate_object_local(Vector3.BACK, _roll * turn_step)
@@ -134,8 +162,9 @@ func _physics_process(delta: float) -> void:
 	if flight_assist:
 		# 輔助開：目標速度以固定加速度靠近「油門 × 最高速度」，方向永遠指向船頭；
 		# 實際速度向量再以有限的力道追上目標：偏差小用強力補償，偏差大只能慢慢修，所以不會瞬間翻轉。
-		var target_speed_mps: float = throttle * _max_speed_mps
-		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
+		# 後燃器啟動時不看油門，直接衝向加成後的最高速度；放開後 target 掉回油門對應的速度，超速部分以加速度慢慢降回。
+		var target_speed_mps: float = max_speed_mps if afterburner_active else throttle * max_speed_mps
+		speed_mps = move_toward(speed_mps, target_speed_mps, accel_mps2 * delta)
 		var desired_velocity: Vector3 = forward * speed_mps
 		var error_mps: float = (desired_velocity - velocity).length()
 		var recovering: bool = error_mps > _assist_fine_range_mps
@@ -149,12 +178,17 @@ func _physics_process(delta: float) -> void:
 		engine_busy = absf(target_speed_mps - speed_mps) > 0.5
 	else:
 		# 輔助關：油門變成主引擎推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
-		engine_busy = throttle > 0.0
-		velocity += forward * (throttle * _accel_mps2 * delta)
-		velocity = velocity.limit_length(_max_speed_mps)
+		# 後燃器啟動時不看油門，全力沿船頭推進。推力只會把速度加到上限，不會把已有的超速動量削掉。
+		engine_busy = throttle > 0.0 or afterburner_active
+		var thrust_scale: float = 1.0 if afterburner_active else throttle
+		var old_speed_mps: float = velocity.length()
+		velocity += forward * (thrust_scale * accel_mps2 * delta)
+		if velocity.length() > maxf(max_speed_mps, old_speed_mps):
+			velocity = velocity.normalized() * maxf(max_speed_mps, old_speed_mps)
 		speed_mps = maxf(velocity.dot(forward), 0.0)
 	# 引擎在加速或急轉時全力運轉，耗電較多。
 	if _power != null:
 		var turning_hard: bool = maxf(maxf(absf(_yaw), absf(_pitch)), absf(_roll)) > 0.5
 		_power.engine_full = engine_busy or turning_hard
+		_power.afterburner_active = afterburner_active
 	move_and_slide()
