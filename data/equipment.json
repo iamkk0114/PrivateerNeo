@@ -32,6 +32,7 @@
   "shield_generator_small": {
     "name_key": "EQUIP_SHIELD_GENERATOR_SMALL",
     "regen_points_per_s": 10,
+    "regen_delay_s": 2.0,
     "volume_l": 800,
     "mass_u": 12000,
     "price_cr": 720000
