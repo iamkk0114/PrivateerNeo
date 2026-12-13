@@ -88,16 +88,16 @@
 
 ## 2. 電容、武器、後燃器
 
-- [ ] **2-1 電力系統**
+- [x] **2-1 電力系統**
   - 🤖 寫 `scripts/systems/power_system.gd`（掛在船底下的 `PowerSystem (Node)`）：反應爐每秒補 `output_e_per_s`（把船上設備的出力加總），扣固定負載 10 E/s、引擎巡航 5 E/s／全力 30 E/s，電容上限讀船體 JSON。提供 `try_consume(amount) -> bool` 與 `consume_available(amount) -> float`。
   - 🤖 順便接上飛行輔助的耗電（Sam 提出）：大幅偏差修正（超過 `assist_fine_range_mps`）時每修正 1 m/s 耗 `assist_recover_energy_e_per_mps` E，電量不夠時修正力道按比例降低。
   - 🧑 在 `PlayerShip` 下加 `PowerSystem (Node)` 並掛腳本。
   - ✅ 除錯覆蓋層顯示電容數字；全力加速時電容仍滿（反應爐有餘），數字合理。
 
 - [ ] **2-2 電容條**
-  - 🧑 建 `scenes/ui/hud.tscn`：`HUD (CanvasLayer)` ＋ `CapacitorBar (ProgressBar)`。
+  - 🧑 建 `scenes/ui/hud.tscn`：`HUD (CanvasLayer)` ＋ `CapacitorBar (ProgressBar)`，放進 `main.tscn`。
   - 🤖 寫 `scripts/ui/hud.gd`：電容條跟著 `PowerSystem` 更新，低於 20% 變紅色（`low_power_warning_ratio`）。
-  - ✅ 先用除錯鍵暫時扣電容，看到條變短、低於 20% 變紅。
+  - ✅ 暫時沒有武器可以耗電，改用「飛行輔助大幅修正」扣電：把 `assist_recover_energy_e_per_mps` 調到 10，按 R，做一次全速倒退再重開輔助，看到條變短、低於 20% 變紅。2-3 有了雷射再用武器測。
 
 - [ ] **2-3 雷射**
   - 🧑 建 `scenes/weapons/laser_bolt.tscn`：`LaserBolt (Area3D)` ＋ 拉長的 `MeshInstance3D`（自發光材質，配合 Glow 會發光）＋ `CollisionShape3D`。在 `PlayerShip` 前方加兩個 `Marker3D` 當砲口。
