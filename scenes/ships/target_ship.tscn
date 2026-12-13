@@ -1,0 +1,51 @@
+[gd_scene format=3 uid="uid://ham4fdtim7bb"]
+
+[ext_resource type="Script" uid="uid://dw0pr72yo3tfx" path="res://scripts/ships/target_ship.gd" id="1_kg4dp"]
+[ext_resource type="Script" uid="uid://cwjb6hxys6avh" path="res://scripts/systems/hitbox.gd" id="2_utrka"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i42t5"]
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_viyjj"]
+material = SubResource("StandardMaterial3D_i42t5")
+size = Vector3(6, 3, 12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n7xuw"]
+size = Vector3(3, 3, 6)
+
+[node name="TargetShip" type="Node3D" unique_id=317461632]
+script = ExtResource("1_kg4dp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1974674741]
+mesh = SubResource("BoxMesh_viyjj")
+
+[node name="HitboxFront" type="Area3D" parent="." unique_id=1742911281]
+script = ExtResource("2_utrka")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxFront" unique_id=611822947]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -4.5)
+shape = SubResource("BoxShape3D_n7xuw")
+
+[node name="HitboxAft" type="Area3D" parent="." unique_id=1855188686]
+script = ExtResource("2_utrka")
+zone = "aft"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxAft" unique_id=1091899258]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+shape = SubResource("BoxShape3D_n7xuw")
+
+[node name="HitboxPort" type="Area3D" parent="." unique_id=123053324]
+script = ExtResource("2_utrka")
+zone = "port"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxPort" unique_id=1338738120]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 0)
+shape = SubResource("BoxShape3D_n7xuw")
+
+[node name="HitboxStarboard" type="Area3D" parent="." unique_id=352529163]
+script = ExtResource("2_utrka")
+zone = "starboard"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxStarboard" unique_id=2121903056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
+shape = SubResource("BoxShape3D_n7xuw")

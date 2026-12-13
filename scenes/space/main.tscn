@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://b722m7tll1qt2" path="res://scripts/debug/reference_field.gd" id="2_gve4r"]
 [ext_resource type="PackedScene" uid="uid://c8o0q47h65elq" path="res://scenes/debug/debug_overlay.tscn" id="2_hrhw8"]
 [ext_resource type="PackedScene" uid="uid://jgsvdr51v4gs" path="res://scenes/ui/hud.tscn" id="2_ug760"]
+[ext_resource type="PackedScene" uid="uid://ham4fdtim7bb" path="res://scenes/ships/target_ship.tscn" id="4_u3y1n"]
 
 [sub_resource type="Environment" id="Environment_n7xuw"]
 background_mode = 1
@@ -46,6 +47,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 15, -150)
 mesh = SubResource("BoxMesh_n7xuw")
 
 [node name="DebugOverlay" parent="." unique_id=883001766 instance=ExtResource("2_hrhw8")]
+
+[node name="TargetShip" parent="." unique_id=317461632 instance=ExtResource("4_u3y1n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -100)
 
 [node name="ReferenceField" type="Node3D" parent="." unique_id=1974569495]
 script = ExtResource("2_gve4r")
