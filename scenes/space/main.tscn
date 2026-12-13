@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://djm7smckq76sn" path="res://scenes/ships/player_ship.tscn" id="1_q5top"]
 [ext_resource type="Script" uid="uid://b722m7tll1qt2" path="res://scripts/debug/reference_field.gd" id="2_gve4r"]
 [ext_resource type="PackedScene" uid="uid://c8o0q47h65elq" path="res://scenes/debug/debug_overlay.tscn" id="2_hrhw8"]
+[ext_resource type="PackedScene" uid="uid://jgsvdr51v4gs" path="res://scenes/ui/hud.tscn" id="2_ug760"]
 
 [sub_resource type="Environment" id="Environment_n7xuw"]
 background_mode = 1
@@ -15,6 +16,8 @@ size = Vector3(4, 4, 4)
 [node name="main" type="Node3D" unique_id=477149874]
 
 [node name="PlayerShip" parent="." unique_id=225677448 instance=ExtResource("1_q5top")]
+
+[node name="HUD" parent="." unique_id=1039344960 instance=ExtResource("2_ug760")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1970185965]
 environment = SubResource("Environment_n7xuw")

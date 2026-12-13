@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://s5rjghorgff1" path="res://scripts/ships/player_ship.gd" id="1_rb44i"]
 [ext_resource type="Script" uid="uid://c1pqkb10eeay1" path="res://scripts/ships/space_dust.gd" id="2_36hv0"]
+[ext_resource type="Script" uid="uid://bnjcks5atdtrg" path="res://scripts/systems/power_system.gd" id="3_sn4wk"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_n7xuw"]
 size = Vector3(4, 2, 8)
@@ -24,3 +25,6 @@ current = true
 
 [node name="SpaceDust" type="Node3D" parent="." unique_id=443463928]
 script = ExtResource("2_36hv0")
+
+[node name="PowerSystem" type="Node" parent="." unique_id=742985613]
+script = ExtResource("3_sn4wk")

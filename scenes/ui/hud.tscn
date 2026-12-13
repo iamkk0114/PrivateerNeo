@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://jgsvdr51v4gs"]
+
+[ext_resource type="Script" uid="uid://clxx52mc5umwq" path="res://scripts/ui/hud.gd" id="1_s56ps"]
+
+[node name="HUD" type="CanvasLayer" unique_id=1039344960]
+script = ExtResource("1_s56ps")
+
+[node name="CapacitorBar" type="ProgressBar" parent="." unique_id=142412762]
+custom_minimum_size = Vector2(400, 24)
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -68.0
+offset_right = 200.0
+offset_bottom = -41.0
+grow_horizontal = 2
+grow_vertical = 0
+value = 100.0
+show_percentage = false
