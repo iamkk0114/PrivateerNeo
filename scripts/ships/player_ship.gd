@@ -7,7 +7,8 @@
 #   ├── Collision (CollisionShape3D)
 #   └── Camera (Camera3D)
 # 依賴：DataDB（自動載入）、data/ships/<ship_id>.json 的 flight 區段
-#   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s
+#   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s、
+#   bank_max_deg、bank_smooth_per_s
 # 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
 #   pitch_up、pitch_down、roll_left、roll_right
 #
@@ -33,6 +34,12 @@ var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _roll: float = 0.0
 
+# 轉彎時機身的視覺傾斜（只傾斜 Mesh，不影響實際飛行方向與攝影機）。
+var _bank_max_deg: float = 0.0
+var _bank_smooth_per_s: float = 6.0
+var _bank_deg: float = 0.0
+@onready var _mesh: Node3D = get_node_or_null("Mesh")
+
 
 func _ready() -> void:
 	_apply_data()
@@ -47,6 +54,8 @@ func _apply_data() -> void:
 	_throttle_change_per_s = float(flight.get("throttle_change_per_s", 0.5))
 	_turn_rate_dps = float(flight.get("turn_rate_dps", 0.0))
 	_turn_ramp_s = maxf(float(flight.get("turn_ramp_s", 0.4)), 0.01)
+	_bank_max_deg = float(flight.get("bank_max_deg", 0.0))
+	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -71,6 +80,12 @@ func _physics_process(delta: float) -> void:
 	rotate_object_local(Vector3.BACK, _roll * turn_step)
 	# 連續旋轉會累積微小誤差，每幀重新整理一次，避免船體慢慢變形。
 	transform = transform.orthonormalized()
+
+	# 轉彎傾斜：向左轉時機身向左傾（左翼下沉），傾斜角度跟著轉向強度，並平滑追上目標角度。
+	if _mesh != null:
+		var target_bank_deg: float = _yaw * _bank_max_deg
+		_bank_deg = lerpf(_bank_deg, target_bank_deg, 1.0 - exp(-_bank_smooth_per_s * delta))
+		_mesh.rotation.z = deg_to_rad(_bank_deg)
 
 	# 沿船頭方向前進。
 	velocity = -global_transform.basis.z * speed_mps
