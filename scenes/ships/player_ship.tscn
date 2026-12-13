@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://djm7smckq76sn"]
+
+[ext_resource type="Script" uid="uid://s5rjghorgff1" path="res://scripts/ships/player_ship.gd" id="1_rb44i"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_n7xuw"]
+size = Vector3(4, 2, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n7xuw"]
+size = Vector3(4, 2, 8)
+
+[node name="PlayerShip" type="CharacterBody3D" unique_id=225677448]
+script = ExtResource("1_rb44i")
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=887801500]
+mesh = SubResource("BoxMesh_n7xuw")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=2011088610]
+shape = SubResource("BoxShape3D_n7xuw")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=629781433]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, 0.17364818, 0, -0.17364818, 0.9848077, 0, 5, 15)
+current = true

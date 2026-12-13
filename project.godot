@@ -16,7 +16,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 
-DataDb="*uid://citg0jvrkr6k"
+DataDB="*uid://citg0jvrkr6k"
 
 [input]
 
