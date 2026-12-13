@@ -1,4 +1,4 @@
-# PlayerShip：玩家船。W/S 調整油門，船依油門加速到目標速度並沿船頭方向前進。
+# PlayerShip：玩家船。W/S 調整油門，A/D 偏航、↑/↓ 俯仰、Q/E 翻滾。
 #
 # 掛載方式：掛在 scenes/ships/player_ship.tscn 的根節點 PlayerShip (CharacterBody3D)。
 # 預期節點：
@@ -7,8 +7,9 @@
 #   ├── Collision (CollisionShape3D)
 #   └── Camera (Camera3D)
 # 依賴：DataDB（自動載入）、data/ships/<ship_id>.json 的 flight 區段
-#   max_speed_mps、accel_mps2、throttle_change_per_s
-# 依賴的 Input Map 動作：throttle_up、throttle_down
+#   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s
+# 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
+#   pitch_up、pitch_down、roll_left、roll_right
 #
 # 座標：Godot 的「前方」是 -Z，所以船頭朝向本節點的 -Z 軸。
 extends CharacterBody3D
@@ -24,6 +25,13 @@ var speed_mps: float = 0.0
 var _max_speed_mps: float = 0.0
 var _accel_mps2: float = 0.0
 var _throttle_change_per_s: float = 0.0
+var _turn_rate_dps: float = 0.0
+var _turn_ramp_s: float = 0.4
+
+# 三個轉軸目前的「轉向強度」，-1.0～1.0。按住時逐步靠近 ±1，放開時逐步回到 0。
+var _yaw: float = 0.0
+var _pitch: float = 0.0
+var _roll: float = 0.0
 
 
 func _ready() -> void:
@@ -37,6 +45,8 @@ func _apply_data() -> void:
 	_max_speed_mps = float(flight.get("max_speed_mps", 0.0))
 	_accel_mps2 = float(flight.get("accel_mps2", 0.0))
 	_throttle_change_per_s = float(flight.get("throttle_change_per_s", 0.5))
+	_turn_rate_dps = float(flight.get("turn_rate_dps", 0.0))
+	_turn_ramp_s = maxf(float(flight.get("turn_ramp_s", 0.4)), 0.01)
 
 
 func _physics_process(delta: float) -> void:
@@ -47,6 +57,20 @@ func _physics_process(delta: float) -> void:
 	# 速度以固定加速度靠近「油門 × 最高速度」。
 	var target_speed_mps: float = throttle * _max_speed_mps
 	speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
+
+	# 轉向：短按只轉一點點，長按越轉越快，約 turn_ramp_s 秒達到全速（GDD 第十二章）。
+	# 俯仰：↓ 是抬頭（pitch_up）、↑ 是低頭（pitch_down），比照飛行模擬慣例。
+	var ramp_step: float = delta / _turn_ramp_s
+	_yaw = move_toward(_yaw, Input.get_axis("yaw_right", "yaw_left"), ramp_step)
+	_pitch = move_toward(_pitch, Input.get_axis("pitch_down", "pitch_up"), ramp_step)
+	_roll = move_toward(_roll, Input.get_axis("roll_right", "roll_left"), ramp_step)
+
+	var turn_step: float = deg_to_rad(_turn_rate_dps) * delta
+	rotate_object_local(Vector3.UP, _yaw * turn_step)
+	rotate_object_local(Vector3.RIGHT, _pitch * turn_step)
+	rotate_object_local(Vector3.BACK, _roll * turn_step)
+	# 連續旋轉會累積微小誤差，每幀重新整理一次，避免船體慢慢變形。
+	transform = transform.orthonormalized()
 
 	# 沿船頭方向前進。
 	velocity = -global_transform.basis.z * speed_mps

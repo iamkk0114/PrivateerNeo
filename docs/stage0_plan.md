@@ -55,7 +55,7 @@
   - 🧑 主場景沿用 0-1 建好的 `scenes/main.tscn`（根節點 `Main (Node3D)`）。在裡面加入 `WorldEnvironment`（背景黑色、開啟 Glow）、`DirectionalLight3D`（當作恆星）、幾個散落的 `MeshInstance3D` 方塊當參考物。
   - ✅ F5 看到黑色背景和幾個方塊。
 
-- [ ] **1-2 玩家船：油門前進**
+- [x] **1-2 玩家船：油門前進**
   - 🧑 建 `scenes/ships/player_ship.tscn`：`PlayerShip (CharacterBody3D)`，子節點 `Mesh (MeshInstance3D, BoxMesh)`、`Collision (CollisionShape3D)`、`Camera (Camera3D)` 放在船後上方。放進 `main.tscn`。
   - 🤖 寫 `scripts/ships/player_ship.gd`：W/S 調整油門（0～100%），依 `hauler_starter.json` 的 `max_speed_mps`、`accel_mps2` 加速到目標速度。
   - ✅ F5 按 W 方塊往前飛、參考物往後退；按 S 慢下來停住。
