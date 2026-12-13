@@ -24,7 +24,7 @@
   - 🧑 照 README「第一次打開專案」用 Godot 4.7.2 匯入 `project.godot`。建立主場景 `scenes/main.tscn`（根節點 `Main (Node3D)`）並設為主場景。
   - ✅ 專案管理員裡看得到「Privateer Neo」，打開後編輯器沒有紅字錯誤。
 
-- [ ] **0-2 設定按鍵（Input Map）**
+- [x] **0-2 設定按鍵（Input Map）**
   - 🧑 「專案 → 專案設定 → 輸入對應（Input Map）」新增以下動作並綁定按鍵（暫定，之後可改）：
 
     | 動作名稱 | 按鍵 | 用途 |
@@ -42,7 +42,7 @@
     | `debug_spawn_target` | F10 | 生成靶船 |
   - ✅ 這一步沒有畫面可看；設定完存檔即可，下一步會用到。
 
-- [ ] **0-3 DataDB：統一讀取 JSON**
+- [x] **0-3 DataDB：統一讀取 JSON**
   - 🤖 寫 `scripts/autoload/data_db.gd`：啟動時讀入 `data/` 底下所有 JSON；提供 `get_ship(id)`、`get_weapon(id)`、`get_equipment(id)`、`get_power()`；提供 `reload()` 並發出 `data_reloaded` 訊號。
   - 🧑 「專案設定 → Autoload」加入 `data_db.gd`，名稱填 `DataDB`。
   - ✅ 暫時在 `_ready()` 印出初始貨船的最高速度，F5 時「輸出」面板顯示 `250`。
@@ -51,7 +51,7 @@
 
 ## 1. 飛起來（方塊飛船＋太空微塵）
 
-- [ ] **1-1 黑色太空場景**
+- [x] **1-1 黑色太空場景**
   - 🧑 主場景沿用 0-1 建好的 `scenes/main.tscn`（根節點 `Main (Node3D)`）。在裡面加入 `WorldEnvironment`（背景黑色、開啟 Glow）、`DirectionalLight3D`（當作恆星）、幾個散落的 `MeshInstance3D` 方塊當參考物。
   - ✅ F5 看到黑色背景和幾個方塊。
 
