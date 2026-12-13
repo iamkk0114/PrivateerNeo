@@ -37,6 +37,8 @@ func _physics_process(delta: float) -> void:
 	var from: Vector3 = global_position
 	var to: Vector3 = from + _velocity * delta
 	var query := PhysicsRayQueryParameters3D.create(from, to)
+	# 船艦的受擊分區是 Area3D（Hitbox），射線要同時偵測 Area 與實體。
+	query.collide_with_areas = true
 	if _shooter != null:
 		query.exclude = [_shooter.get_rid()]
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
