@@ -23,10 +23,18 @@ func _process(_delta: float) -> void:
 	if power != null:
 		power_text = "%d / %d E  （反應爐 %d E/s）" % [
 			roundi(power.capacitor_e), roundi(power.capacitor_max_e), roundi(power.reactor_output_e_per_s)]
-	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n電容  %s\nFPS  %d" % [
+	var weapon_text: String = "（無）"
+	var mount: WeaponMount = ship.get_node_or_null("WeaponMount")
+	if mount != null:
+		weapon_text = tr(mount.get_weapon_name_key())
+		var ammo: int = mount.get_ammo()
+		if ammo >= 0:
+			weapon_text += "  彈藥 %d" % ammo
+	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n電容  %s\n武器  %s\nFPS  %d" % [
 		roundi(ship.velocity.length()),
 		roundi(ship.throttle * 100.0),
 		assist_text,
 		power_text,
+		weapon_text,
 		Engine.get_frames_per_second(),
 	]
