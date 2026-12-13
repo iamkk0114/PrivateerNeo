@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://bnjcks5atdtrg" path="res://scripts/systems/power_system.gd" id="3_sn4wk"]
 [ext_resource type="Script" uid="uid://dmrax3nqykv81" path="res://scripts/weapons/weapon_mount.gd" id="4_0dgdr"]
 [ext_resource type="PackedScene" uid="uid://b0t5efmo2cfpi" path="res://scenes/weapons/laser_bolt.tscn" id="5_r4bi8"]
+[ext_resource type="PackedScene" uid="uid://do4h1xgjcsidr" path="res://scenes/weapons/cannon_round.tscn" id="6_r4bi8"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_n7xuw"]
 size = Vector3(4, 2, 8)
@@ -40,3 +41,4 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -5)
 [node name="WeaponMount" type="Node" parent="." unique_id=1205647061]
 script = ExtResource("4_0dgdr")
 bolt_scene = ExtResource("5_r4bi8")
+alt_bolt_scene = ExtResource("6_r4bi8")
