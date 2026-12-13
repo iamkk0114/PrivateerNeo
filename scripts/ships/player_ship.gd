@@ -8,7 +8,8 @@
 #   └── Camera (Camera3D)
 # 依賴：DataDB（自動載入）、data/ships/<ship_id>.json 的 flight 區段
 #   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s、
-#   bank_max_deg、bank_smooth_per_s、assist_accel_mps2
+#   bank_max_deg、bank_smooth_per_s、assist_accel_mps2、
+#   assist_recover_accel_mps2、assist_fine_range_mps
 # 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
 #   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist
 #
@@ -16,7 +17,9 @@
 #
 # 飛行輔助（慣性阻尼）的物理設定：
 #   - 轉向靠機身多處成對的姿態噴嘴，只產生旋轉力矩，淨推力為 0，所以轉機頭不會改變速度與軌道。
-#   - 輔助開：電腦用推進器消除「不在船頭方向的速度」，推進器力道有上限（assist_accel_mps2）。
+#   - 輔助開：電腦消除「不在船頭方向的速度」，分兩段力道：
+#       速度偏差小於 assist_fine_range_mps（平常轉彎）：慣性補償器即時修正，力道 assist_accel_mps2，手感像開車。
+#       偏差大（例如全速倒退時重新開啟）：只能靠推進器慢慢修，力道 assist_recover_accel_mps2，需要數秒。
 #   - 輔助關（按 C）：主引擎熄火、油門歸 0，依慣性滑行；要加速需按 W 再點火，推力沿船頭方向。
 extends CharacterBody3D
 
@@ -37,6 +40,9 @@ var _turn_rate_dps: float = 0.0
 var _turn_ramp_s: float = 0.4
 # 飛行輔助（慣性阻尼）每秒最多能改變多少速度向量。越大，輔助開啟時速度越快對齊船頭。
 var _assist_accel_mps2: float = 300.0
+# 速度偏差很大時（例如全速倒退再重開輔助），只能用推進器慢慢修正的力道，以及切換兩段力道的偏差門檻。
+var _assist_recover_accel_mps2: float = 100.0
+var _assist_fine_range_mps: float = 60.0
 
 # 三個轉軸目前的「轉向強度」，-1.0～1.0。按住時逐步靠近 ±1，放開時逐步回到 0。
 var _yaw: float = 0.0
@@ -68,6 +74,8 @@ func _apply_data() -> void:
 	_turn_rate_dps = float(flight.get("turn_rate_dps", 0.0))
 	_turn_ramp_s = maxf(float(flight.get("turn_ramp_s", 0.4)), 0.01)
 	_assist_accel_mps2 = float(flight.get("assist_accel_mps2", 300.0))
+	_assist_recover_accel_mps2 = float(flight.get("assist_recover_accel_mps2", 100.0))
+	_assist_fine_range_mps = float(flight.get("assist_fine_range_mps", 60.0))
 	_bank_max_deg = float(flight.get("bank_max_deg", 0.0))
 	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
@@ -120,10 +128,13 @@ func _physics_process(delta: float) -> void:
 	var forward: Vector3 = -global_transform.basis.z
 	if flight_assist:
 		# 輔助開：目標速度以固定加速度靠近「油門 × 最高速度」，方向永遠指向船頭；
-		# 實際速度向量再以 assist_accel_mps2 為上限追上目標，所以不會瞬間改變方向或翻轉。
+		# 實際速度向量再以有限的力道追上目標：偏差小用強力補償，偏差大只能慢慢修，所以不會瞬間翻轉。
 		var target_speed_mps: float = throttle * _max_speed_mps
 		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
-		velocity = velocity.move_toward(forward * speed_mps, _assist_accel_mps2 * delta)
+		var desired_velocity: Vector3 = forward * speed_mps
+		var error_mps: float = (desired_velocity - velocity).length()
+		var authority_mps2: float = _assist_accel_mps2 if error_mps <= _assist_fine_range_mps else _assist_recover_accel_mps2
+		velocity = velocity.move_toward(desired_velocity, authority_mps2 * delta)
 	else:
 		# 輔助關：油門變成主引擎推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
 		velocity += forward * (throttle * _accel_mps2 * delta)
