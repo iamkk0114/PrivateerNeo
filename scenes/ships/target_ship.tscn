@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dw0pr72yo3tfx" path="res://scripts/ships/target_ship.gd" id="1_kg4dp"]
 [ext_resource type="Script" uid="uid://cwjb6hxys6avh" path="res://scripts/systems/hitbox.gd" id="2_utrka"]
+[ext_resource type="PackedScene" uid="uid://c33uhoyyssuix" path="res://scenes/weapons/explosion.tscn" id="2_xmcor"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i42t5"]
 albedo_color = Color(1, 0, 0, 1)
@@ -15,6 +16,7 @@ size = Vector3(3, 3, 6)
 
 [node name="TargetShip" type="Node3D" unique_id=317461632]
 script = ExtResource("1_kg4dp")
+explosion_scene = ExtResource("2_xmcor")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1974674741]
 mesh = SubResource("BoxMesh_viyjj")
