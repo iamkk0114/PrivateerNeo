@@ -78,7 +78,7 @@
   - 🤖 寫 `scripts/debug/debug_overlay.gd`：顯示目前速度、油門、飛行輔助開關、FPS。
   - ✅ 左上角即時顯示數字，加速時速度上升到 250 停住。
 
-- [ ] **1-7 JSON 熱重載**
+- [x] **1-7 JSON 熱重載**
   - 🤖 按 R 呼叫 `DataDB.reload()`；玩家船收到 `data_reloaded` 後重新套用飛行數值。
   - ✅ 遊戲執行中把 `max_speed_mps` 改成 400 存檔，按 R，船能飛到 400。
 
@@ -94,13 +94,13 @@
   - 🧑 在 `PlayerShip` 下加 `PowerSystem (Node)` 並掛腳本。
   - ✅ 除錯覆蓋層顯示電容數字；全力加速時電容仍滿（反應爐有餘），數字合理。
 
-- [ ] **2-2 電容條**
+- [x] **2-2 電容條**
   - 🧑 建 `scenes/ui/hud.tscn`：`HUD (CanvasLayer)` ＋ `CapacitorBar (ProgressBar)`，放進 `main.tscn`。
   - 🤖 寫 `scripts/ui/hud.gd`：電容條跟著 `PowerSystem` 更新，低於 20% 變紅色（`low_power_warning_ratio`）。
   - ✅ 暫時沒有武器可以耗電，改用「飛行輔助大幅修正」扣電：把 `assist_recover_energy_e_per_mps` 調到 10，按 R，做一次全速倒退再重開輔助，看到條變短、低於 20% 變紅。2-3 有了雷射再用武器測。
 
 - [ ] **2-3 雷射**
-  - 🧑 建 `scenes/weapons/laser_bolt.tscn`：`LaserBolt (Area3D)` ＋ 拉長的 `MeshInstance3D`（自發光材質，配合 Glow 會發光）＋ `CollisionShape3D`。在 `PlayerShip` 前方加兩個 `Marker3D` 當砲口。
+  - 🧑 建 `scenes/weapons/laser_bolt.tscn`：`LaserBolt (Node3D)` ＋ 拉長的 `MeshInstance3D`（自發光材質，配合 Glow 會發光）。不需要碰撞節點（改用射線偵測，高速彈不會穿透）。在 `PlayerShip` 前方加兩個 `Marker3D` 當砲口（Muzzle1、Muzzle2），再加 `WeaponMount (Node)`。
   - 🤖 寫 `scripts/weapons/projectile.gd`（直線飛行、超過射程消失）與 `scripts/weapons/weapon_mount.gd`（依 `shots_per_s` 冷卻、每發從電容扣 `energy_per_shot_e`）。
   - ✅ 按住空白鍵兩門雷射連射，光束會發光；電容幾乎不掉（T1 ×2 每秒 56 E，反應爐撐得住）。
 
