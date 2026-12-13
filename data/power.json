@@ -5,6 +5,8 @@
   "engine_full_e_per_s": 30,
   "engine_min_performance_ratio": 0.5,
   "low_power_warning_ratio": 0.2,
+  "assist_recover_energy_e_per_mps": 0.5,
+  "_assist_recover_energy_note": "暫定：飛行輔助大幅偏差修正（超過 assist_fine_range_mps）時，每修正 1 m/s 耗電多少 E。電量不足時修正力道按比例降低。",
   "shield_regen_e_per_point": 3,
   "shield_regen_delay_s": 2.0,
   "priority_modes": {
