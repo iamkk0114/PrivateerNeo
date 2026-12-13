@@ -1,0 +1,17 @@
+{
+  "_comment": "電力規則。來源：GDD 第三章 5 節、附錄 A-5。重量單位 mass_u：1 = 100 g；能量單位 E。",
+  "fixed_load_e_per_s": 10,
+  "engine_cruise_e_per_s": 5,
+  "engine_full_e_per_s": 30,
+  "engine_min_performance_ratio": 0.5,
+  "low_power_warning_ratio": 0.2,
+  "shield_regen_e_per_point": 3,
+  "shield_regen_delay_s": 2.0,
+  "priority_modes": {
+    "_comment": "階段 0 先不用，之後實作優先模式時讀這裡。",
+    "attack": ["weapons", "shield", "engine", "jump"],
+    "defense": ["shield", "weapons", "engine", "jump"],
+    "maneuver": ["engine", "jump", "shield", "weapons"],
+    "balanced": []
+  }
+}

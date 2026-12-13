@@ -1,0 +1,54 @@
+{
+  "_comment": "設備數值。來源：GDD 第三章 3-1 節、第四章 3-2 節、附錄 A-1、A-5、A-6、A-8。",
+  "radar": {
+    "name_key": "EQUIP_RADAR",
+    "detection_range_m": 6000.0,
+    "volume_l": 150,
+    "mass_u": 1200,
+    "price_cr": 360000
+  },
+  "fire_control_basic": {
+    "name_key": "EQUIP_FIRE_CONTROL_BASIC",
+    "base_error_deg": 2.0,
+    "extra_fixed_load_e_per_s": 0,
+    "volume_l": 20,
+    "mass_u": 150,
+    "price_cr": 150000
+  },
+  "reactor_small": {
+    "name_key": "EQUIP_REACTOR_SMALL",
+    "output_e_per_s": 100,
+    "volume_l": 3000,
+    "mass_u": 40000,
+    "price_cr": 1200000
+  },
+  "thruster": {
+    "name_key": "EQUIP_THRUSTER",
+    "performance_mult": 1.0,
+    "volume_l": 2500,
+    "mass_u": 30000,
+    "price_cr": 900000
+  },
+  "shield_generator_small": {
+    "name_key": "EQUIP_SHIELD_GENERATOR_SMALL",
+    "regen_points_per_s": 10,
+    "volume_l": 800,
+    "mass_u": 12000,
+    "price_cr": 720000
+  },
+  "afterburner": {
+    "name_key": "EQUIP_AFTERBURNER",
+    "max_speed_mult": 1.8,
+    "accel_mult": 2.0,
+    "turn_rate_mult": 0.7,
+    "energy_e_per_s": 120,
+    "volume_l": 800,
+    "mass_u": 9000,
+    "price_cr": 450000
+  },
+  "armor_materials": {
+    "light_alloy": { "name_key": "ARMOR_LIGHT_ALLOY", "mass_u_per_point": 50, "price_cr_per_point": 250 },
+    "standard": { "name_key": "ARMOR_STANDARD", "mass_u_per_point": 30, "price_cr_per_point": 360 },
+    "composite": { "name_key": "ARMOR_COMPOSITE", "mass_u_per_point": 20, "price_cr_per_point": 800 }
+  }
+}

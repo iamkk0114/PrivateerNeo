@@ -1,0 +1,60 @@
+{
+  "_comment": "初始貨船（小貨車型）。來源：GDD 附錄 A-3、A-5、A-9。mass_u：1 = 100 g。",
+  "id": "hauler_starter",
+  "name_key": "SHIP_HAULER_STARTER",
+  "hull_mass_u": 300000,
+  "rated_load_u": 600000,
+  "capacitor_e": 1000,
+  "shield_max": 300,
+  "flight": {
+    "max_speed_mps": 250.0,
+    "accel_mps2": 30.0,
+    "turn_rate_dps": 50.0,
+    "turn_ramp_s": 0.4,
+    "_turn_ramp_note": "暫定：按住轉向鍵從 0 加速到全速轉向所需秒數（GDD 第十二章轉向加速曲線）"
+  },
+  "compartments": [
+    {
+      "id": "front",
+      "volume_l": 5000,
+      "hardpoints": 2,
+      "armor": 300,
+      "armor_max": 500,
+      "armor_material": "standard",
+      "equipment": ["radar", "fire_control_basic"],
+      "weapons": ["laser_t1", "laser_t1"]
+    },
+    {
+      "id": "port",
+      "volume_l": 30000,
+      "hardpoints": 0,
+      "armor": 250,
+      "armor_max": 400,
+      "armor_material": "standard",
+      "equipment": [],
+      "weapons": []
+    },
+    {
+      "id": "starboard",
+      "volume_l": 30000,
+      "hardpoints": 0,
+      "armor": 250,
+      "armor_max": 400,
+      "armor_material": "standard",
+      "equipment": [],
+      "weapons": []
+    },
+    {
+      "id": "aft",
+      "volume_l": 12000,
+      "hardpoints": 0,
+      "armor": 300,
+      "armor_max": 500,
+      "armor_material": "standard",
+      "equipment": ["reactor_small", "thruster", "shield_generator_small"],
+      "weapons": []
+    }
+  ],
+  "armor_safety_threshold_ratio": 0.35,
+  "price_cr_hull": 4500000
+}

@@ -1,0 +1,15 @@
+# 統一使用 LF 換行，避免 Windows 與其他環境來回轉換造成整檔 diff
+* text=auto eol=lf
+
+# 二進位素材
+*.png binary
+*.jpg binary
+*.webp binary
+*.glb binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.exr binary
+*.hdr binary

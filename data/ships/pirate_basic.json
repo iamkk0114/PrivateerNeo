@@ -1,0 +1,58 @@
+{
+  "_comment": "最低階海盜船。來源：GDD 附錄 A-4、A-5、A-9。mass_u：1 = 100 g。",
+  "id": "pirate_basic",
+  "name_key": "SHIP_PIRATE_BASIC",
+  "hull_mass_u": 120000,
+  "rated_load_u": 280000,
+  "capacitor_e": 500,
+  "shield_max": 200,
+  "flight": {
+    "max_speed_mps": 320.0,
+    "accel_mps2": 60.0,
+    "turn_rate_dps": 90.0,
+    "turn_ramp_s": 0.4
+  },
+  "compartments": [
+    {
+      "id": "front",
+      "volume_l": 4000,
+      "hardpoints": 2,
+      "armor": 150,
+      "armor_max": 250,
+      "armor_material": "light_alloy",
+      "equipment": ["radar"],
+      "weapons": ["autocannon_small", "autocannon_small"]
+    },
+    {
+      "id": "port",
+      "volume_l": 6000,
+      "hardpoints": 0,
+      "armor": 100,
+      "armor_max": 150,
+      "armor_material": "light_alloy",
+      "equipment": [],
+      "weapons": []
+    },
+    {
+      "id": "starboard",
+      "volume_l": 6000,
+      "hardpoints": 0,
+      "armor": 100,
+      "armor_max": 150,
+      "armor_material": "light_alloy",
+      "equipment": [],
+      "weapons": []
+    },
+    {
+      "id": "aft",
+      "volume_l": 10000,
+      "hardpoints": 0,
+      "armor": 200,
+      "armor_max": 250,
+      "armor_material": "light_alloy",
+      "equipment": ["reactor_small", "thruster", "shield_generator_small"],
+      "weapons": []
+    }
+  ],
+  "armor_safety_threshold_ratio": 0.35
+}
