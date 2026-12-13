@@ -44,6 +44,8 @@ var _bank_deg: float = 0.0
 
 
 func _ready() -> void:
+	# 加入群組，讓除錯覆蓋層等不相關的節點能找到玩家船，不必在編輯器接線。
+	add_to_group("player_ship")
 	_apply_data()
 
 
