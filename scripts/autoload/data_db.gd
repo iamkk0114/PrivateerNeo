@@ -8,6 +8,7 @@
 #   data/weapons.json   武器，以最外層的鍵為 id（例如 "laser_t1"）
 #   data/equipment.json 設備，以最外層的鍵為 id（例如 "afterburner"）
 #   data/power.json     電力規則
+#   data/effects.json   視覺效果與除錯輔助（太空微塵、參考物），以最外層的鍵為 id
 #
 # 注意：Godot 讀 JSON 時，所有數字都會變成 float（1000 會變成 1000.0）。
 #       需要整數的地方（電容、裝甲、重量…）請自己用 int() 轉換。
@@ -23,11 +24,13 @@ const SHIPS_DIR := DATA_ROOT + "/ships"
 const WEAPONS_PATH := DATA_ROOT + "/weapons.json"
 const EQUIPMENT_PATH := DATA_ROOT + "/equipment.json"
 const POWER_PATH := DATA_ROOT + "/power.json"
+const EFFECTS_PATH := DATA_ROOT + "/effects.json"
 
 var _ships: Dictionary = {}
 var _weapons: Dictionary = {}
 var _equipment: Dictionary = {}
 var _power: Dictionary = {}
+var _effects: Dictionary = {}
 
 
 func _ready() -> void:
@@ -43,6 +46,7 @@ func reload() -> void:
 	_weapons = _strip_comments(_load_json(WEAPONS_PATH))
 	_equipment = _strip_comments(_load_json(EQUIPMENT_PATH))
 	_power = _load_json(POWER_PATH)
+	_effects = _strip_comments(_load_json(EFFECTS_PATH))
 	print_debug("DataDB 已載入：船 %d 艘、武器 %d 種、設備 %d 種" % [_ships.size(), _weapons.size(), _equipment.size()])
 	data_reloaded.emit()
 
@@ -60,6 +64,11 @@ func get_weapon(id: String) -> Dictionary:
 ## 取得設備數值，例如 get_equipment("afterburner")。
 func get_equipment(id: String) -> Dictionary:
 	return _get_entry(_equipment, id, "設備")
+
+
+## 取得視覺效果設定，例如 get_effect("space_dust")。
+func get_effect(id: String) -> Dictionary:
+	return _get_entry(_effects, id, "效果")
 
 
 ## 取得電力規則（power.json 整份）。
