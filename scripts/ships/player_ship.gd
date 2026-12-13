@@ -47,9 +47,11 @@ func _ready() -> void:
 	# 加入群組，讓除錯覆蓋層等不相關的節點能找到玩家船，不必在編輯器接線。
 	add_to_group("player_ship")
 	_apply_data()
+	# JSON 重新讀取（F9）後，重新套用飛行數值。
+	DataDB.data_reloaded.connect(_apply_data)
 
 
-## 從 DataDB 讀取飛行數值。之後 1-7 會在 JSON 重新載入時再呼叫一次。
+## 從 DataDB 讀取飛行數值。啟動時與 JSON 重新讀取後都會呼叫。
 func _apply_data() -> void:
 	var ship: Dictionary = DataDB.get_ship(ship_id)
 	var flight: Dictionary = ship.get("flight", {})

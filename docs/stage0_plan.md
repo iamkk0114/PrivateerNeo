@@ -73,7 +73,7 @@
   - 🤖 `space_dust.gd`：微塵固定在世界座標、永遠以船為中心繞回，才看得出速度感。實作改用 `MultiMeshInstance3D` 在程式裡建立，不用 `GPUParticles3D`（需求是速度參照，不需要粒子系統功能；GDD 第一章寫的是 GPUParticles3D，若日後想換回只改這個腳本）。`reference_field.gd`：在遠處散布 150 個大小灰階不同的方塊。數值在 `data/effects.json`。
   - ✅ 飛行時看到微塵從前方迎面而來；遠處有許多方塊可以對照轉向與速度。
 
-- [ ] **1-6 除錯覆蓋層**
+- [x] **1-6 除錯覆蓋層**
   - 🧑 建 `scenes/debug/debug_overlay.tscn`：`DebugOverlay (CanvasLayer)` ＋ 一個 `Label`，放進 `main.tscn`。
   - 🤖 寫 `scripts/debug/debug_overlay.gd`：顯示目前速度、油門、飛行輔助開關、FPS。
   - ✅ 左上角即時顯示數字，加速時速度上升到 250 停住。
