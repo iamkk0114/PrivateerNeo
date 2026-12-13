@@ -11,7 +11,9 @@
     "accel_mps2": 60.0,
     "turn_rate_dps": 90.0,
     "turn_ramp_s": 0.4,
-    "throttle_change_per_s": 0.5
+    "throttle_change_per_s": 0.5,
+    "bank_max_deg": 45.0,
+    "bank_smooth_per_s": 6.0
   },
   "compartments": [
     {
