@@ -123,12 +123,12 @@
 
 ## 3. 靶船：護盾 → 分區裝甲 → 爆炸
 
-- [ ] **3-1 靶船與分區受擊判定**
+- [x] **3-1 靶船與分區受擊判定**
   - 🧑 建 `scenes/ships/target_ship.tscn`：`TargetShip (Node3D)`，方塊外型（換個顏色）＋四個 `Area3D` 受擊箱 `HitboxFront`、`HitboxPort`、`HitboxStarboard`、`HitboxAft`。
   - 🤖 寫 `scripts/ships/target_ship.gd` 與受擊箱腳本：投射物打中時回報命中分區。
   - ✅ 射擊靶船不同側，輸出面板印出 `front`／`port`／`starboard`／`aft`。
 
-- [ ] **3-2 護盾與傷害計算**
+- [x] **3-2 護盾與傷害計算**
   - 🤖 寫 `scripts/systems/damage_model.gd`：依武器的 `shield_pierce_ratio`、`shield_mult`、`armor_mult` 計算（GDD 第五章 1 節）：
     - 雷射：先打護盾（×1.5），護盾歸零後才打裝甲（×0.5）。
     - 機砲：80% 直接打命中分區裝甲，20% 打護盾。
