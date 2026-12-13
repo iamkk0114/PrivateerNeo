@@ -1,5 +1,6 @@
 # TargetShip：靶船。階段 0 用來測試武器：受擊時依 DamageModel 扣護盾與命中分區的裝甲（3-2）。
-# 護盾受擊後延遲一段時間開始回充（3-3）。之後會加上爆炸（3-4）與移動（3-6）。
+# 護盾受擊後延遲一段時間開始回充（3-3）。任一分區裝甲歸零即擊毀（暫定，GDD 未明寫），生成爆炸並移除（3-4）。
+# 之後會加上移動（3-6）。
 #
 # 掛載方式：掛在 scenes/ships/target_ship.tscn 的根節點 TargetShip (Node3D)。
 # 預期節點：
@@ -14,9 +15,16 @@
 # 依賴：data/ships/<ship_id>.json 的 shield_max 與 compartments[].id／armor，
 #   以及該船裝備（equipment.json）的 regen_points_per_s、regen_delay_s（護盾產生器）。
 # 階段 0 靶船不計電力，回充不耗電。
+# 擊毀時生成檢查器指定的 Explosion Scene（scenes/weapons/explosion.tscn）。
 # 除錯覆蓋層會顯示最近一艘靶船的護盾與四區裝甲。
 class_name TargetShip
 extends Node3D
+
+## 被擊毀時發出，參數是這艘靶船。
+signal ship_destroyed(ship: TargetShip)
+
+## 擊毀時生成的爆炸場景（根節點掛 explosion.gd）。
+@export var explosion_scene: PackedScene
 
 ## 要讀哪一艘船的數值（對應 data/ships/ 的檔內 "id"）。
 @export var ship_id: String = "pirate_basic"
@@ -30,6 +38,7 @@ var shield_max: float = 0.0
 var armor: Dictionary = {}
 var armor_max: Dictionary = {}
 
+var _destroyed: bool = false
 var _regen_per_s: float = 0.0
 var _regen_delay_s: float = 0.0
 var _since_hit_s: float = 0.0
@@ -72,8 +81,25 @@ func _physics_process(delta: float) -> void:
 
 ## 由 Hitbox 呼叫：zone 分區被 weapon 打中。
 func take_hit_zone(zone: String, weapon: Dictionary, _hit_position: Vector3) -> void:
+	if _destroyed:
+		return
 	last_hit_zone = zone
 	_since_hit_s = 0.0
 	var result: Dictionary = DamageModel.apply_hit(weapon, shield, float(armor.get(zone, 0.0)))
 	shield = result["shield"]
 	armor[zone] = result["armor"]
+	# 暫定：任一分區裝甲歸零即擊毀。
+	if float(armor[zone]) <= 0.0:
+		_destroy()
+
+
+func _destroy() -> void:
+	_destroyed = true
+	if explosion_scene != null:
+		var explosion: Node3D = explosion_scene.instantiate() as Node3D
+		get_tree().current_scene.add_child(explosion)
+		explosion.global_position = global_position
+	else:
+		push_warning("TargetShip：請在檢查器指定 Explosion Scene")
+	ship_destroyed.emit(self)
+	queue_free()
