@@ -8,7 +8,7 @@
 #   └── Camera (Camera3D)
 # 依賴：DataDB（自動載入）、data/ships/<ship_id>.json 的 flight 區段
 #   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s、
-#   bank_max_deg、bank_smooth_per_s
+#   bank_max_deg、bank_smooth_per_s、assist_accel_mps2
 # 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
 #   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist
 #
@@ -30,6 +30,8 @@ var _accel_mps2: float = 0.0
 var _throttle_change_per_s: float = 0.0
 var _turn_rate_dps: float = 0.0
 var _turn_ramp_s: float = 0.4
+# 飛行輔助（慣性阻尼）每秒最多能改變多少速度向量。越大，輔助開啟時速度越快對齊船頭。
+var _assist_accel_mps2: float = 300.0
 
 # 三個轉軸目前的「轉向強度」，-1.0～1.0。按住時逐步靠近 ±1，放開時逐步回到 0。
 var _yaw: float = 0.0
@@ -60,17 +62,19 @@ func _apply_data() -> void:
 	_throttle_change_per_s = float(flight.get("throttle_change_per_s", 0.5))
 	_turn_rate_dps = float(flight.get("turn_rate_dps", 0.0))
 	_turn_ramp_s = maxf(float(flight.get("turn_ramp_s", 0.4)), 0.01)
+	_assist_accel_mps2 = float(flight.get("assist_accel_mps2", 300.0))
 	_bank_max_deg = float(flight.get("bank_max_deg", 0.0))
 	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
 
-## 切換飛行輔助。重新開啟時，把目前的實際速度換算回油門，避免速度突然跳動。
+## 切換飛行輔助。重新開啟時，油門回到「目前沿船頭方向的分速度」，
+## 之後由慣性阻尼以有限的加速度把速度向量拉向船頭，不會瞬間翻轉。
 func set_flight_assist(enabled: bool) -> void:
 	if enabled == flight_assist:
 		return
 	flight_assist = enabled
 	if enabled:
-		speed_mps = velocity.length()
+		speed_mps = maxf(velocity.dot(-global_transform.basis.z), 0.0)
 		if _max_speed_mps > 0.0:
 			throttle = clampf(speed_mps / _max_speed_mps, 0.0, 1.0)
 	print_debug("飛行輔助：%s" % ("開" if flight_assist else "關"))
@@ -107,13 +111,14 @@ func _physics_process(delta: float) -> void:
 
 	var forward: Vector3 = -global_transform.basis.z
 	if flight_assist:
-		# 輔助開：速度以固定加速度靠近「油門 × 最高速度」，方向永遠跟著船頭。
+		# 輔助開：目標速度以固定加速度靠近「油門 × 最高速度」，方向永遠指向船頭；
+		# 實際速度向量再以 assist_accel_mps2 為上限追上目標，所以不會瞬間改變方向或翻轉。
 		var target_speed_mps: float = throttle * _max_speed_mps
 		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
-		velocity = forward * speed_mps
+		velocity = velocity.move_toward(forward * speed_mps, _assist_accel_mps2 * delta)
 	else:
 		# 輔助關：油門變成推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
 		velocity += forward * (throttle * _accel_mps2 * delta)
 		velocity = velocity.limit_length(_max_speed_mps)
-		speed_mps = velocity.length()
+		speed_mps = maxf(velocity.dot(forward), 0.0)
 	move_and_slide()
