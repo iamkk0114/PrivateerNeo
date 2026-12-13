@@ -13,6 +13,8 @@
     "turn_ramp_s": 0.4,
     "throttle_change_per_s": 0.5,
     "assist_accel_mps2": 600.0,
+    "assist_recover_accel_mps2": 200.0,
+    "assist_fine_range_mps": 80.0,
     "bank_max_deg": 45.0,
     "bank_smooth_per_s": 6.0
   },
