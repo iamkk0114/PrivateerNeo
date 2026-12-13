@@ -30,6 +30,15 @@ func _process(_delta: float) -> void:
 		var ammo: int = mount.get_ammo()
 		if ammo >= 0:
 			weapon_text += "  彈藥 %d" % ammo
+	var target_text: String = ""
+	var target: TargetShip = _find_nearest_target(ship)
+	if target != null:
+		target_text = "\n\n靶船  距離 %d m\n護盾  %d / %d\n裝甲  前 %d  左 %d  右 %d  後 %d" % [
+			roundi(ship.global_position.distance_to(target.global_position)),
+			roundi(target.shield), roundi(target.shield_max),
+			roundi(target.armor.get("front", 0.0)), roundi(target.armor.get("port", 0.0)),
+			roundi(target.armor.get("starboard", 0.0)), roundi(target.armor.get("aft", 0.0)),
+		]
 	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n後燃器  %s\n電容  %s\n武器  %s\nFPS  %d" % [
 		roundi(ship.velocity.length()),
 		roundi(ship.throttle * 100.0),
@@ -38,4 +47,22 @@ func _process(_delta: float) -> void:
 		power_text,
 		weapon_text,
 		Engine.get_frames_per_second(),
-	]
+	] + target_text
+
+
+## 找離玩家船最近的靶船；場上沒有就回傳 null。
+func _find_nearest_target(ship: Node) -> TargetShip:
+	var ship_3d: Node3D = ship as Node3D
+	if ship_3d == null:
+		return null
+	var nearest: TargetShip = null
+	var best_m: float = INF
+	for node: Node in get_tree().get_nodes_in_group("target_ship"):
+		var candidate: TargetShip = node as TargetShip
+		if candidate == null:
+			continue
+		var distance_m: float = ship_3d.global_position.distance_to(candidate.global_position)
+		if distance_m < best_m:
+			best_m = distance_m
+			nearest = candidate
+	return nearest
