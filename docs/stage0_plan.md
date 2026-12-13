@@ -20,8 +20,8 @@
 
 ## 0. 準備
 
-- [ ] **0-1 打開專案**
-  - 🧑 照 README「第一次打開專案」用 Godot 4.7.2 匯入 `project.godot`。
+- [x] **0-1 打開專案**
+  - 🧑 照 README「第一次打開專案」用 Godot 4.7.2 匯入 `project.godot`。建立主場景 `scenes/main.tscn`（根節點 `Main (Node3D)`）並設為主場景。
   - ✅ 專案管理員裡看得到「Privateer Neo」，打開後編輯器沒有紅字錯誤。
 
 - [ ] **0-2 設定按鍵（Input Map）**
@@ -52,11 +52,11 @@
 ## 1. 飛起來（方塊飛船＋太空微塵）
 
 - [ ] **1-1 黑色太空場景**
-  - 🧑 建 `scenes/space/test_space.tscn`：根節點 `TestSpace (Node3D)`，加入 `WorldEnvironment`（背景黑色、開啟 Glow）、`DirectionalLight3D`（當作恆星）、幾個散落的 `MeshInstance3D` 方塊當參考物。設為主場景。
+  - 🧑 主場景沿用 0-1 建好的 `scenes/main.tscn`（根節點 `Main (Node3D)`）。在裡面加入 `WorldEnvironment`（背景黑色、開啟 Glow）、`DirectionalLight3D`（當作恆星）、幾個散落的 `MeshInstance3D` 方塊當參考物。
   - ✅ F5 看到黑色背景和幾個方塊。
 
 - [ ] **1-2 玩家船：油門前進**
-  - 🧑 建 `scenes/ships/player_ship.tscn`：`PlayerShip (CharacterBody3D)`，子節點 `Mesh (MeshInstance3D, BoxMesh)`、`Collision (CollisionShape3D)`、`Camera (Camera3D)` 放在船後上方。放進 `test_space.tscn`。
+  - 🧑 建 `scenes/ships/player_ship.tscn`：`PlayerShip (CharacterBody3D)`，子節點 `Mesh (MeshInstance3D, BoxMesh)`、`Collision (CollisionShape3D)`、`Camera (Camera3D)` 放在船後上方。放進 `main.tscn`。
   - 🤖 寫 `scripts/ships/player_ship.gd`：W/S 調整油門（0～100%），依 `hauler_starter.json` 的 `max_speed_mps`、`accel_mps2` 加速到目標速度。
   - ✅ F5 按 W 方塊往前飛、參考物往後退；按 S 慢下來停住。
 
@@ -74,7 +74,7 @@
   - ✅ 飛行時看到微塵從前方迎面而來；側滑時微塵往側邊飄。
 
 - [ ] **1-6 除錯覆蓋層**
-  - 🧑 建 `scenes/debug/debug_overlay.tscn`：`DebugOverlay (CanvasLayer)` ＋ 一個 `Label`，放進 `test_space.tscn`。
+  - 🧑 建 `scenes/debug/debug_overlay.tscn`：`DebugOverlay (CanvasLayer)` ＋ 一個 `Label`，放進 `main.tscn`。
   - 🤖 寫 `scripts/debug/debug_overlay.gd`：顯示目前速度、油門、飛行輔助開關、FPS。
   - ✅ 左上角即時顯示數字，加速時速度上升到 250 停住。
 
@@ -145,7 +145,7 @@
 
 - [ ] **3-5 一鍵生成靶船**
   - 🤖 寫 `scripts/debug/debug_spawner.gd`：按 F10 在玩家前方 800 m 生成一艘新靶船。
-  - 🧑 在 `test_space.tscn` 加 `DebugSpawner (Node)` 並掛腳本。
+  - 🧑 在 `main.tscn` 加 `DebugSpawner (Node)` 並掛腳本。
   - ✅ 打爆後按 F10 馬上再來一艘。
 
 - [ ] **3-6 讓靶船動起來**
