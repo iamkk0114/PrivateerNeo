@@ -1,9 +1,12 @@
 [gd_scene format=3 uid="uid://xnxmhim8ql2t"]
 
 [ext_resource type="PackedScene" uid="uid://djm7smckq76sn" path="res://scenes/ships/player_ship.tscn" id="1_q5top"]
+[ext_resource type="Script" uid="uid://b722m7tll1qt2" path="res://scripts/debug/reference_field.gd" id="2_gve4r"]
+[ext_resource type="PackedScene" uid="uid://c8o0q47h65elq" path="res://scenes/debug/debug_overlay.tscn" id="2_hrhw8"]
 
 [sub_resource type="Environment" id="Environment_n7xuw"]
 background_mode = 1
+ambient_light_color = Color(0.3764706, 0.3764706, 0.3764706, 1)
 glow_enabled = true
 
 [sub_resource type="BoxMesh" id="BoxMesh_n7xuw"]
@@ -38,3 +41,8 @@ mesh = SubResource("BoxMesh_n7xuw")
 [node name="MeshInstance3D5" type="MeshInstance3D" parent="." unique_id=1911474700]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 15, -150)
 mesh = SubResource("BoxMesh_n7xuw")
+
+[node name="DebugOverlay" parent="." unique_id=883001766 instance=ExtResource("2_hrhw8")]
+
+[node name="ReferenceField" type="Node3D" parent="." unique_id=1974569495]
+script = ExtResource("2_gve4r")
