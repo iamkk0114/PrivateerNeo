@@ -30,10 +30,11 @@ func _process(_delta: float) -> void:
 		var ammo: int = mount.get_ammo()
 		if ammo >= 0:
 			weapon_text += "  彈藥 %d" % ammo
-	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n電容  %s\n武器  %s\nFPS  %d" % [
+	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n後燃器  %s\n電容  %s\n武器  %s\nFPS  %d" % [
 		roundi(ship.velocity.length()),
 		roundi(ship.throttle * 100.0),
 		assist_text,
+		"開" if ship.afterburner_active else "關",
 		power_text,
 		weapon_text,
 		Engine.get_frames_per_second(),
