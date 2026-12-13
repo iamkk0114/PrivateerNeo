@@ -10,7 +10,7 @@
 #   max_speed_mps、accel_mps2、throttle_change_per_s、turn_rate_dps、turn_ramp_s、
 #   bank_max_deg、bank_smooth_per_s
 # 依賴的 Input Map 動作：throttle_up、throttle_down、yaw_left、yaw_right、
-#   pitch_up、pitch_down、roll_left、roll_right
+#   pitch_up、pitch_down、roll_left、roll_right、toggle_flight_assist
 #
 # 座標：Godot 的「前方」是 -Z，所以船頭朝向本節點的 -Z 軸。
 extends CharacterBody3D
@@ -22,6 +22,8 @@ extends CharacterBody3D
 var throttle: float = 0.0
 ## 目前實際速度（公尺／秒）。
 var speed_mps: float = 0.0
+## 飛行輔助（慣性阻尼）。開：速度永遠沿船頭方向，像開車；關：保留動量，可以甩尾與側滑。
+var flight_assist: bool = true
 
 var _max_speed_mps: float = 0.0
 var _accel_mps2: float = 0.0
@@ -58,14 +60,26 @@ func _apply_data() -> void:
 	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
 
+## 切換飛行輔助。重新開啟時，把目前的實際速度換算回油門，避免速度突然跳動。
+func set_flight_assist(enabled: bool) -> void:
+	if enabled == flight_assist:
+		return
+	flight_assist = enabled
+	if enabled:
+		speed_mps = velocity.length()
+		if _max_speed_mps > 0.0:
+			throttle = clampf(speed_mps / _max_speed_mps, 0.0, 1.0)
+	print_debug("飛行輔助：%s" % ("開" if flight_assist else "關"))
+
+
 func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed("toggle_flight_assist"):
+		set_flight_assist(not flight_assist)
+
 	# W 加油門、S 減油門；按住時油門連續增減。
 	var throttle_axis: float = Input.get_axis("throttle_down", "throttle_up")
 	throttle = clampf(throttle + throttle_axis * _throttle_change_per_s * delta, 0.0, 1.0)
 
-	# 速度以固定加速度靠近「油門 × 最高速度」。
-	var target_speed_mps: float = throttle * _max_speed_mps
-	speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
 
 	# 轉向：短按只轉一點點，長按越轉越快，約 turn_ramp_s 秒達到全速（GDD 第十二章）。
 	# 俯仰：↓ 是抬頭（pitch_up）、↑ 是低頭（pitch_down），比照飛行模擬慣例。
@@ -87,6 +101,15 @@ func _physics_process(delta: float) -> void:
 		_bank_deg = lerpf(_bank_deg, target_bank_deg, 1.0 - exp(-_bank_smooth_per_s * delta))
 		_mesh.rotation.z = deg_to_rad(_bank_deg)
 
-	# 沿船頭方向前進。
-	velocity = -global_transform.basis.z * speed_mps
+	var forward: Vector3 = -global_transform.basis.z
+	if flight_assist:
+		# 輔助開：速度以固定加速度靠近「油門 × 最高速度」，方向永遠跟著船頭。
+		var target_speed_mps: float = throttle * _max_speed_mps
+		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
+		velocity = forward * speed_mps
+	else:
+		# 輔助關：油門變成推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
+		velocity += forward * (throttle * _accel_mps2 * delta)
+		velocity = velocity.limit_length(_max_speed_mps)
+		speed_mps = velocity.length()
 	move_and_slide()
