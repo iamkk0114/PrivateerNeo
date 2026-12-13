@@ -12,6 +12,7 @@
     "turn_rate_dps": 50.0,
     "turn_ramp_s": 0.4,
     "throttle_change_per_s": 0.5,
+    "assist_accel_mps2": 300.0,
     "bank_max_deg": 30.0,
     "bank_smooth_per_s": 6.0,
     "_turn_ramp_note": "暫定：按住轉向鍵從 0 加速到全速轉向所需秒數（GDD 第十二章轉向加速曲線）"

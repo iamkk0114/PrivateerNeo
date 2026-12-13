@@ -19,7 +19,7 @@ func _process(_delta: float) -> void:
 		return
 	var assist_text: String = "開" if ship.flight_assist else "關"
 	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\nFPS  %d" % [
-		roundi(ship.speed_mps),
+		roundi(ship.velocity.length()),
 		roundi(ship.throttle * 100.0),
 		assist_text,
 		Engine.get_frames_per_second(),
