@@ -38,8 +38,8 @@
     | `switch_weapon` | F | 切換雷射／機砲 |
     | `afterburner` | 左 Shift | 後燃器（按住） |
     | `toggle_flight_assist` | C | 開關飛行輔助 |
-    | `debug_reload_data` | F9 | 重新讀取 JSON |
-    | `debug_spawn_target` | F10 | 生成靶船 |
+    | `debug_reload_data` | R | 重新讀取 JSON（不用 F9，會和 Godot 編輯器的暫停快捷鍵重疊） |
+    | `debug_spawn_target` | T | 生成靶船（不用 F10，避開編輯器的除錯快捷鍵） |
   - ✅ 這一步沒有畫面可看；設定完存檔即可，下一步會用到。
 
 - [x] **0-3 DataDB：統一讀取 JSON**
@@ -79,8 +79,8 @@
   - ✅ 左上角即時顯示數字，加速時速度上升到 250 停住。
 
 - [ ] **1-7 JSON 熱重載**
-  - 🤖 按 F9 呼叫 `DataDB.reload()`；玩家船收到 `data_reloaded` 後重新套用飛行數值。
-  - ✅ 遊戲執行中把 `max_speed_mps` 改成 400 存檔，按 F9，船能飛到 400。
+  - 🤖 按 R 呼叫 `DataDB.reload()`；玩家船收到 `data_reloaded` 後重新套用飛行數值。
+  - ✅ 遊戲執行中把 `max_speed_mps` 改成 400 存檔，按 R，船能飛到 400。
 
 > 🏁 **里程碑 1**：commit 並試飛 5 分鐘。轉向快慢、加速感先在 JSON 調到順手再往下。
 
@@ -144,9 +144,9 @@
   - ✅ 持續射擊同一面，靶船炸開消失。
 
 - [ ] **3-5 一鍵生成靶船**
-  - 🤖 寫 `scripts/debug/debug_spawner.gd`：按 F10 在玩家前方 800 m 生成一艘新靶船。
+  - 🤖 寫 `scripts/debug/debug_spawner.gd`：按 T 在玩家前方 800 m 生成一艘新靶船。
   - 🧑 在 `main.tscn` 加 `DebugSpawner (Node)` 並掛腳本。
-  - ✅ 打爆後按 F10 馬上再來一艘。
+  - ✅ 打爆後按 T 馬上再來一艘。
 
 - [ ] **3-6 讓靶船動起來**
   - 🤖 靶船以 `pirate_basic.json` 的飛行數值，在玩家附近繞大圈飛行（或在幾個點之間巡航）。還不攻擊玩家，那是第一階段的海盜行為表。

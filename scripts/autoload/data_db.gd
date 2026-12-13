@@ -40,7 +40,7 @@ func _ready() -> void:
 	print_debug("DataDB 測試：初始貨船最高速度 = %s" % hauler.get("flight", {}).get("max_speed_mps", "（讀不到）"))
 
 
-## 遊戲執行中按 F9（debug_reload_data）重新讀取全部 JSON，改完數值不用重開遊戲。
+## 遊戲執行中按 R（debug_reload_data）重新讀取全部 JSON，改完數值不用重開遊戲。
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_reload_data"):
 		reload()
