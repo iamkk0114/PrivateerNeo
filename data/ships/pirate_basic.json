@@ -10,7 +10,8 @@
     "max_speed_mps": 320.0,
     "accel_mps2": 60.0,
     "turn_rate_dps": 90.0,
-    "turn_ramp_s": 0.4
+    "turn_ramp_s": 0.4,
+    "throttle_change_per_s": 0.5
   },
   "compartments": [
     {
