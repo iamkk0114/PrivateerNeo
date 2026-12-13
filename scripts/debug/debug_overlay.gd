@@ -18,9 +18,15 @@ func _process(_delta: float) -> void:
 		_label.text = "（找不到玩家船）"
 		return
 	var assist_text: String = "開" if ship.flight_assist else "關"
-	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\nFPS  %d" % [
+	var power_text: String = "（無）"
+	var power: PowerSystem = ship.get_node_or_null("PowerSystem")
+	if power != null:
+		power_text = "%d / %d E  （反應爐 %d E/s）" % [
+			roundi(power.capacitor_e), roundi(power.capacitor_max_e), roundi(power.reactor_output_e_per_s)]
+	_label.text = "速度  %d m/s\n油門  %d%%\n飛行輔助  %s\n電容  %s\nFPS  %d" % [
 		roundi(ship.velocity.length()),
 		roundi(ship.throttle * 100.0),
 		assist_text,
+		power_text,
 		Engine.get_frames_per_second(),
 	]

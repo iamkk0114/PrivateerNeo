@@ -54,6 +54,9 @@ var _bank_max_deg: float = 0.0
 var _bank_smooth_per_s: float = 6.0
 var _bank_deg: float = 0.0
 @onready var _mesh: Node3D = get_node_or_null("Mesh")
+# 電力系統（子節點 PowerSystem）。沒有這個節點時不計耗電。
+@onready var _power: PowerSystem = get_node_or_null("PowerSystem")
+var _assist_recover_energy_e_per_mps: float = 0.0
 
 
 func _ready() -> void:
@@ -76,6 +79,7 @@ func _apply_data() -> void:
 	_assist_accel_mps2 = float(flight.get("assist_accel_mps2", 300.0))
 	_assist_recover_accel_mps2 = float(flight.get("assist_recover_accel_mps2", 100.0))
 	_assist_fine_range_mps = float(flight.get("assist_fine_range_mps", 60.0))
+	_assist_recover_energy_e_per_mps = float(DataDB.get_power().get("assist_recover_energy_e_per_mps", 0.0))
 	_bank_max_deg = float(flight.get("bank_max_deg", 0.0))
 	_bank_smooth_per_s = float(flight.get("bank_smooth_per_s", 6.0))
 
@@ -126,6 +130,7 @@ func _physics_process(delta: float) -> void:
 		_mesh.rotation.z = deg_to_rad(_bank_deg)
 
 	var forward: Vector3 = -global_transform.basis.z
+	var engine_busy: bool = false  # 這一幀引擎是否在加速（影響耗電）
 	if flight_assist:
 		# 輔助開：目標速度以固定加速度靠近「油門 × 最高速度」，方向永遠指向船頭；
 		# 實際速度向量再以有限的力道追上目標：偏差小用強力補償，偏差大只能慢慢修，所以不會瞬間翻轉。
@@ -133,11 +138,23 @@ func _physics_process(delta: float) -> void:
 		speed_mps = move_toward(speed_mps, target_speed_mps, _accel_mps2 * delta)
 		var desired_velocity: Vector3 = forward * speed_mps
 		var error_mps: float = (desired_velocity - velocity).length()
-		var authority_mps2: float = _assist_accel_mps2 if error_mps <= _assist_fine_range_mps else _assist_recover_accel_mps2
-		velocity = velocity.move_toward(desired_velocity, authority_mps2 * delta)
+		var recovering: bool = error_mps > _assist_fine_range_mps
+		var authority_mps2: float = _assist_recover_accel_mps2 if recovering else _assist_accel_mps2
+		var step_mps: float = authority_mps2 * delta
+		# 大幅偏差的修正要耗電：電量不夠時，修正力道按比例降低。
+		if recovering and _power != null and _assist_recover_energy_e_per_mps > 0.0:
+			var cost_e: float = minf(step_mps, error_mps) * _assist_recover_energy_e_per_mps
+			step_mps *= _power.consume_available(cost_e) / cost_e
+		velocity = velocity.move_toward(desired_velocity, step_mps)
+		engine_busy = absf(target_speed_mps - speed_mps) > 0.5
 	else:
 		# 輔助關：油門變成主引擎推力大小，只沿船頭方向加速；沒有阻力，不推就一直滑行。
+		engine_busy = throttle > 0.0
 		velocity += forward * (throttle * _accel_mps2 * delta)
 		velocity = velocity.limit_length(_max_speed_mps)
 		speed_mps = maxf(velocity.dot(forward), 0.0)
+	# 引擎在加速或急轉時全力運轉，耗電較多。
+	if _power != null:
+		var turning_hard: bool = maxf(maxf(absf(_yaw), absf(_pitch)), absf(_roll)) > 0.5
+		_power.engine_full = engine_busy or turning_hard
 	move_and_slide()
