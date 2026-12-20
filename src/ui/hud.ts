@@ -1,0 +1,220 @@
+import type { CameraMode, TargetOverlayState } from '../render/space_renderer.ts';
+import type { WorldSim } from '../sim/world_sim.ts';
+import { RadarCanvas } from './radar_canvas.ts';
+
+/**
+ * 階段 0 現代科幻風 HUD：
+ * - Layer 1 擋風玻璃全息投影：彈道準心、敵機鎖定框、畫面外邊緣導引箭頭、前置預判點（Lead Pip）
+ * - Layer 2 2.5D 駕駛艙框架示意層（含轉向視差晃動與開火微反光，後方視角自動隱藏）
+ * - Layer 3 底部中控台：左側電容/武器、中央斜角 3D 立體雷達、右側航行狀態
+ */
+export class HudView {
+  private readonly root: HTMLElement;
+  private readonly reticleEl: HTMLElement;
+  private readonly targetBoxEl: HTMLElement;
+  private readonly targetBoxLabelEl: HTMLElement;
+  private readonly offscreenArrowEl: HTMLElement;
+  private readonly leadPipEl: HTMLElement;
+  private readonly cockpitFrameEl: HTMLElement;
+  private readonly muzzleFlashEl: HTMLElement;
+  private readonly capFill: HTMLElement;
+  private readonly capText: HTMLElement;
+  private readonly speedText: HTMLElement;
+  private readonly weaponText: HTMLElement;
+  private readonly assistBadge: HTMLElement;
+  private readonly abBadge: HTMLElement;
+  private readonly viewBadge: HTMLElement;
+  private readonly targetPanel: HTMLElement;
+  private readonly radar: RadarCanvas;
+
+  private prevProjectileCount = 0;
+  private flashDecay = 0;
+
+  constructor(container: HTMLElement) {
+    this.root = container;
+    this.root.innerHTML = `
+      <div class="cockpit-frame" id="hud-cockpit-frame" aria-hidden="true">
+        <div class="cockpit-strut left"></div>
+        <div class="cockpit-strut right"></div>
+        <div class="cockpit-canopy-top"></div>
+        <div class="cockpit-dash-rim"></div>
+        <div class="cockpit-muzzle-glow" id="hud-muzzle-glow"></div>
+      </div>
+
+      <!-- Layer 1：擋風玻璃全息投影 -->
+      <div class="reticle" id="hud-reticle" aria-hidden="true"></div>
+      <div class="target-lock-box hidden" id="hud-target-box" aria-hidden="true">
+        <span class="lock-corner tl"></span>
+        <span class="lock-corner tr"></span>
+        <span class="lock-corner bl"></span>
+        <span class="lock-corner br"></span>
+        <div class="target-lock-label" id="hud-target-box-label"></div>
+      </div>
+      <div class="offscreen-arrow hidden" id="hud-offscreen-arrow" aria-hidden="true">▲</div>
+      <div class="lead-pip hidden" id="hud-lead-pip" aria-hidden="true"></div>
+
+      <div class="target-panel" id="hud-target"></div>
+
+      <!-- Layer 3：底部中控台（左：電容與武器 / 中：3D 立體雷達 / 右：航行狀態） -->
+      <div class="bottom-hud">
+        <div class="hud-block">
+          <div class="hud-label">電容 CAPACITOR</div>
+          <div class="cap-bar"><div class="cap-fill" id="hud-cap-fill"></div></div>
+          <div class="hud-value" id="hud-cap-text">1000 / 1000 E</div>
+          <div class="hud-sub" id="hud-weapon">小型雷射 ×2</div>
+        </div>
+
+        <div class="radar-block">
+          <canvas id="hud-radar-canvas" width="180" height="110"></canvas>
+          <div class="radar-caption">3D RADAR · 6 km</div>
+        </div>
+
+        <div class="hud-block">
+          <div class="hud-label">航行 FLIGHT</div>
+          <div class="hud-value" id="hud-speed">0 m/s (0%)</div>
+          <div class="hud-badges">
+            <span class="badge active" id="hud-assist">輔助 ON (C)</span>
+            <span class="badge" id="hud-ab">後燃器 (Shift)</span>
+            <span class="badge active" id="hud-view">駕駛艙 (V)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · F 換武器 · Shift 後燃器 · C 輔助 · V 切換視角 · Esc 按鍵/手把設定
+      </div>
+    `;
+
+    this.reticleEl = this.root.querySelector('#hud-reticle') as HTMLElement;
+    this.targetBoxEl = this.root.querySelector('#hud-target-box') as HTMLElement;
+    this.targetBoxLabelEl = this.root.querySelector('#hud-target-box-label') as HTMLElement;
+    this.offscreenArrowEl = this.root.querySelector('#hud-offscreen-arrow') as HTMLElement;
+    this.leadPipEl = this.root.querySelector('#hud-lead-pip') as HTMLElement;
+    this.cockpitFrameEl = this.root.querySelector('#hud-cockpit-frame') as HTMLElement;
+    this.muzzleFlashEl = this.root.querySelector('#hud-muzzle-glow') as HTMLElement;
+    this.capFill = this.root.querySelector('#hud-cap-fill') as HTMLElement;
+    this.capText = this.root.querySelector('#hud-cap-text') as HTMLElement;
+    this.speedText = this.root.querySelector('#hud-speed') as HTMLElement;
+    this.weaponText = this.root.querySelector('#hud-weapon') as HTMLElement;
+    this.assistBadge = this.root.querySelector('#hud-assist') as HTMLElement;
+    this.abBadge = this.root.querySelector('#hud-ab') as HTMLElement;
+    this.viewBadge = this.root.querySelector('#hud-view') as HTMLElement;
+    this.targetPanel = this.root.querySelector('#hud-target') as HTMLElement;
+    this.radar = new RadarCanvas(this.root.querySelector('#hud-radar-canvas') as HTMLCanvasElement);
+  }
+
+  update(
+    world: WorldSim,
+    cameraMode: CameraMode,
+    aimPos: { xPct: number; yPct: number },
+    targetOverlay: TargetOverlayState,
+  ): void {
+    const p = world.player;
+    const weapon = p.getActiveWeapon();
+
+    // 1. 準心對齊 3D 彈道投影
+    this.reticleEl.style.left = `${aimPos.xPct.toFixed(2)}%`;
+    this.reticleEl.style.top = `${aimPos.yPct.toFixed(2)}%`;
+
+    // 2. 敵機追蹤鎖定框 / 畫面外箭頭 / 前置預判點
+    if (!targetOverlay.hasTarget) {
+      this.targetBoxEl.classList.add('hidden');
+      this.offscreenArrowEl.classList.add('hidden');
+      this.leadPipEl.classList.add('hidden');
+    } else {
+      if (targetOverlay.onScreen) {
+        this.targetBoxEl.classList.remove('hidden');
+        this.targetBoxEl.style.left = `${targetOverlay.xPct.toFixed(2)}%`;
+        this.targetBoxEl.style.top = `${targetOverlay.yPct.toFixed(2)}%`;
+        this.targetBoxLabelEl.textContent = `${targetOverlay.targetId} · ${Math.round(targetOverlay.distanceM)}m`;
+        this.offscreenArrowEl.classList.add('hidden');
+      } else {
+        this.targetBoxEl.classList.add('hidden');
+        this.offscreenArrowEl.classList.remove('hidden');
+        this.offscreenArrowEl.style.left = `${targetOverlay.edgeXPct.toFixed(1)}%`;
+        this.offscreenArrowEl.style.top = `${targetOverlay.edgeYPct.toFixed(1)}%`;
+        this.offscreenArrowEl.style.transform = `translate(-50%, -50%) rotate(${targetOverlay.edgeAngleDeg.toFixed(1)}deg)`;
+      }
+
+      if (targetOverlay.leadVisible) {
+        this.leadPipEl.classList.remove('hidden');
+        this.leadPipEl.style.left = `${targetOverlay.leadXPct.toFixed(2)}%`;
+        this.leadPipEl.style.top = `${targetOverlay.leadYPct.toFixed(2)}%`;
+        this.leadPipEl.classList.toggle('ballistic', weapon.type === 'ballistic');
+      } else {
+        this.leadPipEl.classList.add('hidden');
+      }
+    }
+
+    // 3. 駕駛艙 2.5D 框架視差晃動 ＋ 開火環境反光
+    const isCockpit = cameraMode === 'cockpit';
+    this.cockpitFrameEl.classList.toggle('hidden', !isCockpit);
+    if (world.projectiles.length > this.prevProjectileCount) {
+      this.flashDecay = 1.0;
+    }
+    this.prevProjectileCount = world.projectiles.length;
+    this.flashDecay = Math.max(0, this.flashDecay - 0.14);
+
+    if (isCockpit) {
+      const swayX = -p.bankDeg * 0.45;
+      const swayRot = p.bankDeg * 0.08;
+      this.cockpitFrameEl.style.transform = `translate3d(${swayX.toFixed(1)}px, 0, 0) rotate(${swayRot.toFixed(2)}deg)`;
+      this.muzzleFlashEl.style.opacity = (this.flashDecay * 0.42).toFixed(2);
+      this.muzzleFlashEl.classList.toggle('ballistic', weapon.type === 'ballistic');
+    }
+    this.viewBadge.textContent = isCockpit ? '駕駛艙 (V)' : '後方視角 (V)';
+
+    // 4. 電容、速度、武器狀態
+    const ratio = p.power.getRatio();
+    const lowThreshold = world.db.getPower().low_power_warning_ratio;
+
+    this.capFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    this.capFill.classList.toggle('low', ratio < lowThreshold);
+    this.capText.textContent = `${Math.round(p.power.capacitorE)} / ${Math.round(p.power.capacitorMaxE)} E (${Math.round(ratio * 100)}%)`;
+
+    const actualSpeed = Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z);
+    this.speedText.textContent = `${Math.round(actualSpeed)} m/s · 油門 ${Math.round(p.throttle * 100)}%`;
+
+    this.assistBadge.textContent = p.flightAssist ? '輔助 ON (C)' : '輔助 OFF (C)';
+    this.assistBadge.classList.toggle('active', p.flightAssist);
+    this.abBadge.classList.toggle('warn', p.afterburnerActive);
+
+    const label = weapon.type === 'energy' ? '小型雷射 (T1)' : '小型機砲';
+    if (weapon.magazine_rounds !== undefined) {
+      const left = p.ammoRemaining[p.activeWeaponId] ?? 0;
+      this.weaponText.textContent = `武器：${label} ×${p.weaponCount} · 彈藥 ${left}`;
+    } else {
+      this.weaponText.textContent = `武器：${label} ×${p.weaponCount} · ${weapon.energy_per_shot_e}E/發`;
+    }
+
+    // 5. 繪製 3D 立體雷達
+    this.radar.render(world);
+
+    // 6. 右上靶船分區裝甲面板
+    const nearest = world.getNearestTarget();
+    if (!nearest) {
+      this.targetPanel.innerHTML = `<div class="hud-label">目標 TARGET</div><div class="hud-muted">無存活靶船（按 T 生成）</div>`;
+      return;
+    }
+
+    const t = nearest.ship;
+    const shieldPct = t.shieldMax > 0 ? Math.round((t.shield / t.shieldMax) * 100) : 0;
+    const fmt = (id: 'front' | 'port' | 'starboard' | 'aft', zh: string) => {
+      const cur = Math.round(t.armor[id]);
+      const max = Math.round(t.armorMax[id]);
+      const hitClass = t.lastHitCompartment === id && t.timeSinceLastHitS < 0.35 ? 'hit' : '';
+      return `<div class="comp-row ${hitClass}"><span>${zh}</span><span>${cur}/${max}</span></div>`;
+    };
+
+    this.targetPanel.innerHTML = `
+      <div class="hud-label">最近靶船 ${t.id} · ${Math.round(nearest.distanceM)} m</div>
+      <div class="shield-line">護盾：${Math.round(t.shield)} / ${Math.round(t.shieldMax)} (${shieldPct}%)</div>
+      <div class="comp-grid">
+        ${fmt('front', '前艙')}
+        ${fmt('aft', '後艙')}
+        ${fmt('port', '左舷')}
+        ${fmt('starboard', '右舷')}
+      </div>
+    `;
+  }
+}

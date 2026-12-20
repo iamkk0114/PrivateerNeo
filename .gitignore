@@ -1,25 +1,9 @@
-# Godot 4 快取與匯入暫存（每台電腦會自動重建，不進版控）
-.godot/
-/android/
+# Node / Vite
+node_modules/
+dist/
+*.local
 
-# 匯出結果
-/build/
-/export/
-*.exe
-*.pck
-*.zip
-
-# Godot 4.x 舊版殘留
-.import/
-export_presets.cfg.bak
-
-# 作業系統與編輯器雜檔
+# IDE / OS
+.vscode/
 .DS_Store
 Thumbs.db
-desktop.ini
-*.tmp
-.vscode/
-.idea/
-
-# 素材原始檔（太大，不進版控；只放匯出後的檔案）
-*.blend1

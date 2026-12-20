@@ -1,0 +1,560 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #03050a;
+  color: #d8ecff;
+  font-family: ui-monospace, 'Cascadia Code', 'Noto Sans TC', monospace;
+  user-select: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#hud-layer,
+#debug-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 中央準心 */
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(72, 232, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(72, 232, 255, 0.45);
+}
+
+.reticle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  background: #48e8ff;
+  border-radius: 50%;
+}
+
+/* 右上靶船狀態 */
+.target-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 240px;
+  padding: 12px;
+  background: rgba(8, 16, 28, 0.72);
+  border: 1px solid rgba(72, 200, 255, 0.35);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+}
+
+.shield-line {
+  font-size: 13px;
+  color: #62d8ff;
+  margin: 6px 0 8px;
+}
+
+.comp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.comp-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.comp-row.hit {
+  background: rgba(255, 92, 64, 0.45);
+  color: #fff;
+}
+
+/* 底部儀表 */
+.bottom-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  padding: 12px 18px;
+  background: rgba(8, 16, 28, 0.75);
+  border: 1px solid rgba(72, 200, 255, 0.35);
+  border-radius: 8px;
+  backdrop-filter: blur(4px);
+}
+
+.hud-block {
+  min-width: 190px;
+}
+
+.hud-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #7ea8cc;
+  margin-bottom: 4px;
+}
+
+.hud-value {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hud-muted {
+  font-size: 12px;
+  color: #889bb0;
+}
+
+.cap-bar {
+  width: 100%;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.cap-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #27b4ff, #58f3ff);
+  transition: background 0.15s;
+}
+
+.cap-fill.low {
+  background: linear-gradient(90deg, #ff3b3b, #ff7a3b);
+}
+
+.hud-badges {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.badge {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #8da5be;
+}
+
+.badge.active {
+  background: rgba(56, 210, 255, 0.22);
+  color: #7be8ff;
+}
+
+.badge.warn {
+  background: rgba(255, 128, 40, 0.35);
+  color: #ffb870;
+}
+
+.controls-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: rgba(180, 210, 240, 0.72);
+  white-space: nowrap;
+}
+
+/* 左上除錯面板 */
+.debug-panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 340px;
+  padding: 10px 12px;
+  background: rgba(8, 12, 20, 0.76);
+  border: 1px solid rgba(120, 170, 220, 0.3);
+  border-radius: 6px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.debug-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.debug-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.debug-btns button {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #d8ecff;
+  background: rgba(52, 120, 190, 0.35);
+  border: 1px solid rgba(90, 170, 240, 0.45);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.debug-btns button:hover {
+  background: rgba(72, 155, 235, 0.5);
+}
+
+.debug-stats {
+  line-height: 1.45;
+  color: #b7d7f5;
+  margin-bottom: 6px;
+}
+
+.debug-status {
+  color: #6df5b2;
+  min-height: 16px;
+  margin-bottom: 4px;
+}
+
+.debug-log {
+  font-size: 11px;
+  color: #9cb6cf;
+  line-height: 1.4;
+}
+
+/* 按鍵與手把設定彈窗 */
+.controls-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 14, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  z-index: 20;
+}
+
+.controls-modal-backdrop.hidden {
+  display: none;
+}
+
+.controls-modal {
+  width: min(640px, 92vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: rgba(10, 18, 30, 0.96);
+  border: 1px solid rgba(84, 200, 255, 0.45);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+}
+
+.controls-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.ctrl-pad-status {
+  padding: 6px 10px;
+  background: rgba(56, 190, 255, 0.12);
+  border-radius: 4px;
+  color: #8ce2ff;
+}
+
+.ctrl-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ctrl-section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #88b4dc;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(120, 180, 230, 0.2);
+  padding-bottom: 4px;
+}
+
+.ctrl-deadzone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.ctrl-action-list {
+  max-height: 36vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.ctrl-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.ctrl-name {
+  color: #d0e6fa;
+}
+
+.ctrl-bind-btn {
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(110, 175, 230, 0.35);
+  border-radius: 4px;
+  color: #e4f3ff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ctrl-bind-btn:hover {
+  background: rgba(70, 155, 235, 0.3);
+}
+
+.ctrl-bind-btn.listening {
+  background: rgba(255, 160, 40, 0.35);
+  border-color: #ffb84d;
+  color: #fff;
+}
+
+.ctrl-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b7d7f5;
+  cursor: pointer;
+}
+
+.ctrl-clear-btn {
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  color: #a9c0d6;
+  cursor: pointer;
+}
+
+.ctrl-clear-btn:hover {
+  background: rgba(255, 80, 80, 0.3);
+  color: #fff;
+}
+
+.controls-modal-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(120, 180, 230, 0.2);
+}
+
+.controls-modal-footer button {
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(110, 175, 230, 0.4);
+  border-radius: 4px;
+  color: #d8ecff;
+  cursor: pointer;
+}
+
+.controls-modal-footer button.primary {
+  background: rgba(40, 150, 230, 0.45);
+  border-color: #58ccff;
+  color: #fff;
+}
+
+/* 駕駛艙 2.5D 框架原型示意層（未來直接替換為 3D 預渲染 PNG） */
+.cockpit-frame {
+  position: fixed;
+  inset: -24px;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.cockpit-frame.hidden {
+  opacity: 0;
+}
+
+.cockpit-strut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  background: linear-gradient(90deg, rgba(16, 24, 36, 0.92), rgba(40, 58, 82, 0.85), rgba(16, 24, 36, 0.92));
+  border-left: 1px solid rgba(90, 150, 210, 0.25);
+  border-right: 1px solid rgba(90, 150, 210, 0.25);
+}
+
+.cockpit-strut.left {
+  left: 11%;
+  transform: skewX(-14deg);
+}
+
+.cockpit-strut.right {
+  right: 11%;
+  transform: skewX(14deg);
+}
+
+.cockpit-canopy-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  background: linear-gradient(180deg, rgba(12, 18, 28, 0.92), rgba(12, 18, 28, 0));
+  border-bottom: 1px solid rgba(90, 150, 210, 0.18);
+}
+
+.cockpit-dash-rim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 155px;
+  background: linear-gradient(0deg, rgba(10, 16, 26, 0.96) 35%, rgba(16, 26, 40, 0.55) 75%, rgba(10, 16, 26, 0));
+  border-top: 1px solid rgba(86, 175, 240, 0.22);
+}
+
+/* 全息目標鎖定框、畫面外箭頭、前置預判點與 3D 雷達 */
+.hidden {
+  display: none !important;
+}
+
+.target-lock-box {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.lock-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: #ff6248;
+  border-style: solid;
+  box-shadow: 0 0 6px rgba(255, 98, 72, 0.55);
+}
+
+.lock-corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.lock-corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.lock-corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.lock-corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+.target-lock-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #ff8e78;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.offscreen-arrow {
+  position: absolute;
+  font-size: 18px;
+  color: #ff6b4a;
+  text-shadow: 0 0 8px rgba(255, 100, 64, 0.85);
+  pointer-events: none;
+}
+
+.lead-pip {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #3cf2ff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(60, 242, 255, 0.7);
+  pointer-events: none;
+}
+
+.lead-pip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  background: #3cf2ff;
+  border-radius: 50%;
+}
+
+.lead-pip.ballistic {
+  border-color: #ffcb47;
+  box-shadow: 0 0 8px rgba(255, 203, 71, 0.75);
+}
+
+.lead-pip.ballistic::after {
+  background: #ffcb47;
+}
+
+.radar-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+}
+
+.radar-caption {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #6ea8cc;
+  margin-top: -2px;
+}
+
+.hud-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #9ec8e8;
+}
+
+.cockpit-muzzle-glow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 220px;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(56, 232, 255, 0.55), rgba(56, 232, 255, 0) 70%);
+  pointer-events: none;
+}
+
+.cockpit-muzzle-glow.ballistic {
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 190, 64, 0.55), rgba(255, 190, 64, 0) 70%);
+}

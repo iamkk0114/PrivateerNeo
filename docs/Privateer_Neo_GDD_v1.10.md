@@ -1,6 +1,6 @@
 # 類《Wing Commander: Privateer》太空遊戲 — 核心設計規格書（GDD v1.10）
 
-* **目標引擎**：Godot 4（建議採用 Forward+ 渲染管線）
+* **目標引擎**：原定 Godot 4（Forward+），現已轉向瀏覽器 **Vite + TypeScript + Three.js（WebGL 2）**，詳細技術對照見 [`docs/web_architecture.md`](web_architecture.md)
 * **核心體驗**：開放星系貿易與走私、高自由度分區船艦改裝、慣性空戰、能量分配與損管博弈、活態實名 NPC 生態、資料驅動的任務與劇本
 
 ---

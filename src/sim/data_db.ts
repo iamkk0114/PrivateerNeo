@@ -1,0 +1,73 @@
+import type {
+  EffectsConfig,
+  EquipmentItemConfig,
+  EquipmentTable,
+  GameDataBundle,
+  PowerConfig,
+  ShipConfig,
+  WeaponConfig,
+} from './types.ts';
+
+/**
+ * 統一資料存取層（對應原 Godot 的 Autoload DataDB）。
+ * 支援執行中重新載入（熱重載）並通知訂閱者更新數值。
+ */
+export class DataDB {
+  private bundle: GameDataBundle;
+  private listeners: Set<() => void> = new Set();
+
+  constructor(initialBundle: GameDataBundle) {
+    this.bundle = initialBundle;
+  }
+
+  /** 以新讀取的資料包取代目前數值，並通知所有訂閱者 */
+  replaceBundle(nextBundle: GameDataBundle): void {
+    this.bundle = nextBundle;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  onReload(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  getShip(id: string): ShipConfig {
+    const ship = this.bundle.ships[id];
+    if (!ship) {
+      throw new Error(`DataDB: 找不到船體資料 "${id}"`);
+    }
+    return ship;
+  }
+
+  getWeapon(id: string): WeaponConfig {
+    const weapon = this.bundle.weapons[id];
+    if (!weapon) {
+      throw new Error(`DataDB: 找不到武器資料 "${id}"`);
+    }
+    return weapon;
+  }
+
+  getEquipment(id: string): EquipmentItemConfig {
+    const item = this.bundle.equipment[id];
+    if (!item || typeof item === 'string' || !('name_key' in item)) {
+      throw new Error(`DataDB: 找不到設備資料 "${id}"`);
+    }
+    return item as EquipmentItemConfig;
+  }
+
+  getEquipmentTable(): EquipmentTable {
+    return this.bundle.equipment;
+  }
+
+  getPower(): PowerConfig {
+    return this.bundle.power;
+  }
+
+  getEffects(): EffectsConfig {
+    return this.bundle.effects;
+  }
+}
