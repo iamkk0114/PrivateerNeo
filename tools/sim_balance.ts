@@ -7,41 +7,12 @@
  *   3. 後燃器單開／後燃器＋雷射連射的電容見底時間 → 目標約 16 秒／約 9 秒
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { DataDB } from '../src/sim/data_db.ts';
+import type { DataDB } from '../src/sim/data_db.ts';
 import { SeededRng } from '../src/sim/rng.ts';
+import { createShipInstance, createWeaponSlot, getCompartment } from '../src/sim/ship_instance.ts';
 import { ShipSim } from '../src/sim/ship_sim.ts';
-import type { GameDataBundle, ShipControlInput } from '../src/sim/types.ts';
-
-function loadBundleFromDisk(): GameDataBundle {
-  const dataDir = path.resolve(process.cwd(), 'data');
-  const readJson = (relPath: string) =>
-    JSON.parse(fs.readFileSync(path.join(dataDir, relPath), 'utf-8'));
-
-  return {
-    ships: {
-      hauler_starter: readJson('ships/hauler_starter.json'),
-      pirate_basic: readJson('ships/pirate_basic.json'),
-    },
-    weapons: readJson('weapons.json'),
-    equipment: readJson('equipment.json'),
-    power: readJson('power.json'),
-    effects: readJson('effects.json'),
-    target_practice: readJson('target_practice.json'),
-  };
-}
-
-const IDLE_INPUT: ShipControlInput = {
-  throttleAxis: 0,
-  yawAxis: 0,
-  pitchAxis: 0,
-  rollAxis: 0,
-  afterburner: false,
-  firePrimary: false,
-  toggleFlightAssistJustPressed: false,
-  switchWeaponJustPressed: false,
-};
+import { IDLE_INPUT, type ShipControlInput } from '../src/sim/types.ts';
+import { loadDbFromDisk } from './load_data.ts';
 
 const DT = 1 / 60;
 
@@ -69,9 +40,10 @@ function runDuelMonteCarlo(
 
   for (let i = 0; i < trials; i++) {
     const rng = new SeededRng(1000 + i);
-    const attacker = new ShipSim(db, 'atk', attackerShipId, true);
+    const attackerInstance = createShipInstance(db, attackerShipId);
+    getCompartment(attackerInstance, 'front').slots = [0, 1].map(() => createWeaponSlot(db, weaponId));
+    const attacker = new ShipSim(db, 'atk', attackerShipId, true, attackerInstance);
     const defender = new ShipSim(db, 'def', defenderShipId, false);
-    attacker.activeWeaponId = weaponId;
 
     const thresholdArmor = defender.armorMax.front * db.getShip(defenderShipId).armor_safety_threshold_ratio;
     let t = 0;
@@ -90,12 +62,7 @@ function runDuelMonteCarlo(
     while (defender.alive && t < 180) {
       t += DT;
       const fired = attacker.step(DT, combatInput);
-      // 防守方護盾回充
-      const shieldGen = db.getEquipment('shield_generator_small');
-      defender.timeSinceLastHitS += DT;
-      if (defender.shield < defender.shieldMax && defender.timeSinceLastHitS >= (shieldGen.regen_delay_s ?? 2)) {
-        defender.shield = Math.min(defender.shieldMax, defender.shield + (shieldGen.regen_points_per_s ?? 10) * DT);
-      }
+      defender.regenShieldUnpowered(DT);
 
       for (const proj of fired) {
         shotsFired++;
@@ -111,8 +78,7 @@ function runDuelMonteCarlo(
         }
       }
 
-      const w = attacker.getActiveWeapon();
-      if (w.magazine_rounds !== undefined && (attacker.ammoRemaining[weaponId] ?? 0) <= 0) {
+      if (attacker.isOutOfAmmo()) {
         ammoDepleted++;
         break;
       }
@@ -134,8 +100,10 @@ function runDuelMonteCarlo(
 }
 
 function measureAfterburnerDuration(db: DataDB, shipId: string, alsoFireLaser: boolean): number {
-  const ship = new ShipSim(db, 'ab_test', shipId, true);
-  ship.activeWeaponId = 'laser_t1';
+  const instance = createShipInstance(db, shipId);
+  const aft = getCompartment(instance, 'aft');
+  if (!aft.equipment.includes('afterburner')) aft.equipment.push('afterburner');
+  const ship = new ShipSim(db, 'ab_test', shipId, true, instance);
   let t = 0;
   while (t < 60) {
     t += DT;
@@ -151,8 +119,8 @@ function measureAfterburnerDuration(db: DataDB, shipId: string, alsoFireLaser: b
   return t;
 }
 
-function main(): void {
-  const db = new DataDB(loadBundleFromDisk());
+async function main(): Promise<void> {
+  const db = await loadDbFromDisk();
   const TRIALS = 200;
   const HIT_RATE = 0.35;
 
@@ -193,4 +161,4 @@ function main(): void {
   console.log(`    海盜船單開後燃器：${pirateAb.toFixed(1)} 秒（GDD 驗算約 8 秒）`);
 }
 
-main();
+await main();

@@ -1,6 +1,5 @@
 {
   "_comment": "練習用靶船的生成與巡航數值。長度單位公尺。改完按 R 重載後，對下一艘新生成（T）的靶船生效。",
-  "initial_spawn_distance_m": 500.0,
   "spawn_distance_m": 800.0,
   "orbit": {
     "_comment": "水平繞圈＋上下起伏。speed_ratio 是船體極速的比例；vertical_frequency_ratio 是每繞一圈上下起伏的週期數。",

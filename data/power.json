@@ -9,8 +9,15 @@
   "_assist_recover_energy_note": "暫定：飛行輔助大幅偏差修正（超過 assist_fine_range_mps）時，每修正 1 m/s 耗電多少 E。電量不足時修正力道按比例降低。",
   "shield_regen_e_per_point": 3,
   "shield_regen_delay_s": 2.0,
+  "jump_charge": {
+    "_comment": "戰鬥中躍遷充能（GDD 第三章 5-4）。所需能量另乘負載等級修正。",
+    "energy_e": 800,
+    "max_rate_e_per_s": 80,
+    "hold_s": 5.0
+  },
+  "default_priority_mode": "balanced",
   "priority_modes": {
-    "_comment": "階段 0 先不用，之後實作優先模式時讀這裡。",
+    "_comment": "電力不足時的供電順序（GDD 第三章 5-2）。空陣列＝依需求比例分配。按鍵依這裡的順序循環。固定負載、引擎最低保底與實彈武器不受模式影響。",
     "attack": ["weapons", "shield", "engine", "jump"],
     "defense": ["shield", "weapons", "engine", "jump"],
     "maneuver": ["engine", "jump", "shield", "weapons"],

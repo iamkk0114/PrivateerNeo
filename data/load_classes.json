@@ -1,0 +1,9 @@
+{
+  "_comment": "負載等級。來源：GDD 第三章第 4 節。負載率 =（全船總重 − 船體基礎重量）÷ 額定載重。由上往下找第一個「負載率 < max_ratio」的等級；max_ratio 為 null 代表沒有上限。機動性修正套用在加速度與轉向速度，不影響極速。",
+  "classes": [
+    { "id": "light", "name_key": "LOAD_LIGHT", "max_ratio": 0.4, "maneuver_mult": 1.1, "jump_energy_mult": 0.8, "can_jump": true },
+    { "id": "standard", "name_key": "LOAD_STANDARD", "max_ratio": 0.7, "maneuver_mult": 1.0, "jump_energy_mult": 1.0, "can_jump": true },
+    { "id": "heavy", "name_key": "LOAD_HEAVY", "max_ratio": 1.0, "maneuver_mult": 0.85, "jump_energy_mult": 1.3, "can_jump": true },
+    { "id": "overload", "name_key": "LOAD_OVERLOAD", "max_ratio": null, "maneuver_mult": 0.65, "jump_energy_mult": 1.3, "can_jump": false }
+  ]
+}

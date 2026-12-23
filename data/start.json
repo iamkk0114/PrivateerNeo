@@ -1,0 +1,6 @@
+{
+  "_comment": "開局狀態。資金來源：GDD 附錄 A-8（約可裝 10 櫃食品）。",
+  "ship_id": "hauler_starter",
+  "money_cr": 150000,
+  "cargo": {}
+}

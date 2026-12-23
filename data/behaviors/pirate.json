@@ -1,0 +1,41 @@
+{
+  "_comment": "海盜行為表。來源：GDD 第九章 3-1 節。事件底下的規則由上往下找第一個成立的；沒有 if 也沒有 else 的規則一律成立。GDD 範例的 on_cargo_jettisoned 不足額時是直接攻擊；這裡改成 warn（警告並繼續倒數），因為玩家是一櫃一櫃丟的。",
+  "role": "pirate",
+  "defaults": { "aggression": 0.6, "cowardice_threshold": 0.3, "greed": 0.8 },
+  "on_detect_player": [
+    { "if": "player_much_stronger", "do": "ignore" },
+    { "if": "player_has_cargo", "do": "approach_and_hail", "demand_cargo_ratio": 0.3 },
+    { "else": "attack" }
+  ],
+  "on_cargo_jettisoned": [
+    { "if": "jettisoned_value >= demand", "do": "loot_and_leave" },
+    { "else": "warn" }
+  ],
+  "on_hail_refused": [{ "do": "attack" }],
+  "on_attacked": [{ "do": "attack" }],
+  "on_ally_destroyed": [{ "if": "greed > 0.7", "do": "flee" }],
+  "on_low_hull": [{ "do": "flee" }],
+  "tuning": {
+    "_comment": "戰術參數，GDD 沒有規定，暫定。give_up_*：玩家保持在距離外這麼久就放棄追擊（實際秒數 = give_up_s × (0.4 + aggression)）。aim_error_deg 越大越打不準，用來調命中率。",
+    "much_stronger_ratio": 3.0,
+    "hail_range_m": 1400,
+    "hail_timeout_s": 20,
+    "shadow_distance_m": 320,
+    "loot_time_limit_s": 60,
+    "fire_range_m": 1100,
+    "fire_cone_deg": 2.5,
+    "aim_error_deg": 1.6,
+    "aim_error_hold_s": 0.5,
+    "close_range_m": 900,
+    "break_off_distance_m": 160,
+    "attack_closing_mps": 60,
+    "break_off_time_s": 4.5,
+    "reengage_distance_m": 550,
+    "afterburner_min_distance_m": 1500,
+    "afterburner_start_ratio": 0.6,
+    "afterburner_stop_ratio": 0.15,
+    "give_up_distance_m": 1150,
+    "give_up_s": 14,
+    "flee_jump_delay_s": 5
+  }
+}

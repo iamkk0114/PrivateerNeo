@@ -21,4 +21,19 @@ export class SeededRng {
   range(min: number, max: number): number {
     return min + this.next() * (max - min);
   }
+
+  /** 回傳 [min, max] 區間整數 */
+  int(min: number, max: number): number {
+    return min + Math.floor(this.next() * (max - min + 1));
+  }
+
+  /** 依權重抽一項 */
+  weighted<T extends { weight: number }>(items: readonly T[]): T {
+    let roll = this.next() * items.reduce((n, it) => n + it.weight, 0);
+    for (const it of items) {
+      roll -= it.weight;
+      if (roll < 0) return it;
+    }
+    return items[items.length - 1];
+  }
 }

@@ -16,7 +16,16 @@ body,
   user-select: none;
 }
 
-#game-canvas {
+[hidden] {
+  display: none !important;
+}
+
+#viewport {
+  width: 100%;
+  height: 100%;
+}
+
+.game-canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -52,45 +61,6 @@ body,
   transform: translate(-50%, -50%);
   background: #48e8ff;
   border-radius: 50%;
-}
-
-/* 右上靶船狀態 */
-.target-panel {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 240px;
-  padding: 12px;
-  background: rgba(8, 16, 28, 0.72);
-  border: 1px solid rgba(72, 200, 255, 0.35);
-  border-radius: 6px;
-  backdrop-filter: blur(4px);
-}
-
-.shield-line {
-  font-size: 13px;
-  color: #62d8ff;
-  margin: 6px 0 8px;
-}
-
-.comp-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.comp-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 6px;
-  font-size: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-}
-
-.comp-row.hit {
-  background: rgba(255, 92, 64, 0.45);
-  color: #fff;
 }
 
 /* 底部儀表 */
@@ -557,4 +527,580 @@ body,
 
 .cockpit-muzzle-glow.ballistic {
   background: radial-gradient(ellipse at 50% 100%, rgba(255, 190, 64, 0.55), rgba(255, 190, 64, 0) 70%);
+}
+
+.supply-short {
+  color: #ffb870;
+}
+
+/* 左右 MFD */
+.mfd {
+  position: absolute;
+  bottom: 34px;
+  width: 292px;
+  height: 214px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  background: rgba(6, 13, 23, 0.86);
+  border: 1px solid rgba(72, 200, 255, 0.38);
+  border-radius: 8px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.mfd-left {
+  left: 16px;
+}
+
+.mfd-right {
+  right: 16px;
+}
+
+.mfd-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.mfd-tab {
+  padding: 2px 8px;
+  color: #7ea8cc;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mfd-tab.active {
+  color: #04121e;
+  background: #58d8ff;
+}
+
+.mfd-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mfd-hint {
+  font-size: 10px;
+  color: #6b87a1;
+}
+
+.mfd-split {
+  display: flex;
+  gap: 10px;
+  height: 100%;
+}
+
+.mfd-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.mfd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  color: #c6def2;
+  white-space: nowrap;
+}
+
+.mfd-row.warn {
+  color: #ffb870;
+}
+
+.mfd-row.dim {
+  color: #62788c;
+}
+
+.ship-diagram {
+  height: 100%;
+  max-height: 152px;
+}
+
+.diagram-pct {
+  font-size: 9px;
+  text-anchor: middle;
+  fill: #eefaff;
+}
+
+.mode-chips {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.mode-chip {
+  flex: 1;
+  text-align: center;
+  padding: 3px 0;
+  color: #7ea8cc;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.mode-chip.active {
+  color: #04121e;
+  background: #ffc65c;
+}
+
+.supply-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 62px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.supply-row > :last-child {
+  text-align: right;
+}
+
+.supply-bar {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.supply-bar > div {
+  height: 100%;
+  background: #3fd8c4;
+}
+
+.supply-row.short .supply-bar > div {
+  background: #ff9a3c;
+}
+
+.mfd-btn {
+  margin-top: 6px;
+  margin-right: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  color: #e4f3ff;
+  background: rgba(52, 120, 190, 0.4);
+  border: 1px solid rgba(90, 170, 240, 0.55);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mfd-btn.danger {
+  background: rgba(190, 64, 48, 0.4);
+  border-color: rgba(255, 120, 96, 0.6);
+}
+
+.hail-box {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  color: #ffd9a8;
+  background: rgba(255, 140, 40, 0.14);
+  border-radius: 4px;
+}
+
+.comm-line {
+  padding: 3px 0;
+  color: #c6def2;
+  line-height: 1.4;
+}
+
+/* 畫面上方短訊息 */
+.hud-messages {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-msg {
+  padding: 4px 14px;
+  font-size: 13px;
+  color: #cfe8fb;
+  background: rgba(6, 13, 23, 0.72);
+  border-radius: 4px;
+}
+
+.hud-msg.comm {
+  color: #ffd9a8;
+}
+
+.hud-msg.alert {
+  color: #ffffff;
+  background: rgba(190, 52, 36, 0.75);
+}
+
+.nav-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  color: #9dff9a;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.nav-marker.offscreen {
+  opacity: 0.65;
+}
+
+.nav-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.nav-row.active {
+  color: #9dff9a;
+  background: rgba(120, 255, 120, 0.14);
+}
+
+.hud-status {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 320px;
+  transform: translateX(-50%);
+}
+
+.status-bar {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #ffe2b0;
+  background: rgba(6, 13, 23, 0.78);
+  border-radius: 4px;
+}
+
+.status-bar > div {
+  height: 6px;
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.status-bar i {
+  display: block;
+  height: 100%;
+  background: #ffc65c;
+}
+
+/* 太空站 2D 介面 */
+.station {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #0a121c;
+  color: #d8ecff;
+  font-size: 14px;
+}
+
+.station button {
+  padding: 7px 14px;
+  font: inherit;
+  color: #e4f3ff;
+  background: #1c3a56;
+  border: 1px solid #3c6d98;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.station button:hover:not(:disabled) {
+  background: #275077;
+}
+
+.station button:focus-visible {
+  outline: 2px solid #ffc65c;
+  outline-offset: 2px;
+}
+
+.station button:disabled {
+  color: #6f8598;
+  background: #14222f;
+  border-color: #253a4c;
+  cursor: default;
+}
+
+.station-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 20px;
+  background: #101c2b;
+  border-bottom: 1px solid #28435c;
+}
+
+.station-bar nav {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.station-bar nav button.active,
+.station .station-bar nav button.active:hover {
+  color: #04121e;
+  background: #58d8ff;
+  border-color: #58d8ff;
+}
+
+.station-day {
+  color: #8fb0cb;
+}
+
+.station-money {
+  min-width: 130px;
+  text-align: right;
+  font-weight: 700;
+  color: #ffd68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.station-money.debt {
+  color: #ff8b72;
+}
+
+.station .launch-btn {
+  color: #1d1200;
+  font-weight: 700;
+  background: #ffc65c;
+  border-color: #ffc65c;
+}
+
+.station .launch-btn:hover:not(:disabled) {
+  background: #ffd98f;
+}
+
+.station-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.hangar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  height: 100%;
+}
+
+.hangar-scene {
+  width: 100%;
+  height: 100%;
+}
+
+.panel {
+  padding: 22px 24px;
+  background: #0f1b29;
+}
+
+.station h2 {
+  margin-bottom: 14px;
+  font-size: 18px;
+}
+
+.stat-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid #1d3042;
+}
+
+.stat-list dt {
+  color: #8fb0cb;
+  white-space: nowrap;
+}
+
+.stat-list dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bad {
+  color: #ff8b72;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.screen {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+  margin-bottom: 14px;
+}
+
+.screen-head p {
+  flex: 1;
+  color: #b4cde2;
+}
+
+.hint {
+  margin-top: 14px;
+  color: #8fb0cb;
+}
+
+.trade-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.trade-table th,
+.trade-table td {
+  padding: 10px 12px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #1d3042;
+}
+
+.trade-table th:first-child {
+  text-align: left;
+}
+
+.trade-table thead th {
+  font-weight: 400;
+  color: #8fb0cb;
+}
+
+.trade-actions button + button {
+  margin-left: 6px;
+}
+
+.price-high {
+  color: #ffc65c;
+}
+
+.price-low {
+  color: #7fe0a8;
+}
+
+.outfit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 28px;
+  align-items: start;
+}
+
+.outfit .panel {
+  border-radius: 8px;
+}
+
+.outfit-row {
+  margin-bottom: 22px;
+}
+
+.outfit-row h3 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #b4cde2;
+}
+
+.outfit-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.station .outfit-option {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  text-align: left;
+}
+
+.outfit-option small {
+  flex: 1;
+  font-size: 12px;
+  color: #a9c4da;
+}
+
+.station .outfit-option[aria-disabled='true'] {
+  background: #14222f;
+  border-color: #253a4c;
+  cursor: default;
+}
+
+.station .outfit-option.active {
+  border-color: #58d8ff;
+}
+
+.changed {
+  color: #ffc65c;
+}
+
+/* 被擊毀 */
+.game-over {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgba(16, 3, 3, 0.8);
+}
+
+.game-over[hidden] {
+  display: none;
+}
+
+.game-over h1 {
+  font-size: 30px;
+  color: #ff9a84;
+}
+
+.game-over button {
+  padding: 9px 18px;
+  font: inherit;
+  color: #fff;
+  background: #5a221a;
+  border: 1px solid #b5553f;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+#debug-layer {
+  z-index: 8;
+}
+
+#modal-layer {
+  position: relative;
+  z-index: 20;
+}
+
+.debug-panel.docked {
+  top: auto;
+  left: auto;
+  right: 16px;
+  bottom: 12px;
+  width: auto;
+}
+
+.debug-panel.docked .flight-only,
+.debug-panel.docked .debug-stats,
+.debug-panel.docked .debug-log {
+  display: none;
 }

@@ -1,0 +1,30 @@
+{
+  "_comment": "太空站。距離與規則來自 GDD 第二章第 6 節；外形、罰款金額與價格比例 GDD 沒寫，暫定。parts 是由方塊組成的外形，畫面與碰撞共用；center_m 以太空站中心為原點，half_m 是半尺寸。",
+  "nav_id": "station",
+  "safe_radius_m": 3000,
+  "hail_radius_m": 1500,
+  "combat_dock_radius_m": 500,
+  "dock_duration_s": 5.0,
+  "dock_max_speed_mps": 220,
+  "dock_port_m": { "x": 0, "y": -30, "z": -118 },
+  "launch_point_m": { "x": 0, "y": -30, "z": -520 },
+  "launch_speed_mps": 60,
+  "refuse_countdown_s": 30,
+  "ram_fine_cr": 50000,
+  "ram_violations_to_wanted": 2,
+  "wanted_clear_fine_cr": 200000,
+  "repair_price_ratio": 0.3,
+  "days_per_landing": 0.5,
+  "days_per_battle": 0.5,
+  "parts": [
+    { "center_m": { "x": 0, "y": 0, "z": 0 }, "half_m": { "x": 45, "y": 120, "z": 45 } },
+    { "center_m": { "x": 0, "y": 20, "z": 0 }, "half_m": { "x": 190, "y": 9, "z": 12 } },
+    { "center_m": { "x": 0, "y": 20, "z": 0 }, "half_m": { "x": 12, "y": 9, "z": 190 } },
+    { "center_m": { "x": 205, "y": 20, "z": 0 }, "half_m": { "x": 26, "y": 38, "z": 34 } },
+    { "center_m": { "x": -205, "y": 20, "z": 0 }, "half_m": { "x": 26, "y": 38, "z": 34 } },
+    { "center_m": { "x": 0, "y": 20, "z": 205 }, "half_m": { "x": 34, "y": 38, "z": 26 } },
+    { "center_m": { "x": 0, "y": 20, "z": -205 }, "half_m": { "x": 34, "y": 22, "z": 26 } },
+    { "center_m": { "x": 0, "y": -30, "z": -76 }, "half_m": { "x": 34, "y": 24, "z": 34 } },
+    { "center_m": { "x": 0, "y": 150, "z": 0 }, "half_m": { "x": 5, "y": 32, "z": 5 } }
+  ]
+}

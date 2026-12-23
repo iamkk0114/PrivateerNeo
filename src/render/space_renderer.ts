@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { DEG_TO_RAD, inverseRotateVec3ByQuat, subVec3 } from '../sim/math.ts';
 import { SeededRng } from '../sim/rng.ts';
+import type { Vec3 } from '../sim/types.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { createNebulaSkybox, type NebulaSkyboxBundle } from './nebula_skybox.ts';
@@ -13,7 +14,7 @@ export type CameraMode = 'cockpit' | 'chase';
 
 export interface TargetOverlayState {
   hasTarget: boolean;
-  targetId: string;
+  nameKey: string;
   distanceM: number;
   shieldRatio: number;
   inFront: boolean;
@@ -66,6 +67,7 @@ export class SpaceRenderer {
   // 靶船、投射物、爆炸視覺池
   private readonly targetVisuals = new Map<string, TargetVisualEntry>();
   private readonly projectileMeshes = new Map<number, THREE.Mesh>();
+  private readonly containerMeshes = new Map<number, THREE.Mesh>();
   private readonly explosionMeshes = new Map<number, THREE.Points>();
 
   // 共享幾何與材質（方便統一 dispose）
@@ -75,19 +77,23 @@ export class SpaceRenderer {
   private readonly laserMat: THREE.MeshBasicMaterial;
   private readonly cannonGeo: THREE.BoxGeometry;
   private readonly cannonMat: THREE.MeshBasicMaterial;
+  private readonly containerGeo: THREE.BoxGeometry;
+  private readonly containerMat: THREE.MeshStandardMaterial;
   private readonly targetHullGeo: THREE.BoxGeometry;
   private readonly targetHullMat: THREE.MeshStandardMaterial;
   private readonly targetAccentMat: THREE.MeshBasicMaterial;
   private readonly targetNoseGeo: THREE.BoxGeometry;
   private readonly targetShieldGeo: THREE.SphereGeometry;
 
-  // 速度線太空微塵與遠處參考物
+  // 速度線太空微塵與小行星
   private dustLines: THREE.LineSegments | null = null;
   private dustBasePositions: Float32Array = new Float32Array(0);
   private dustFieldSize = 240;
-  private referenceFieldMesh: THREE.InstancedMesh | null = null;
-  private referencePositions: THREE.Vector3[] = [];
-  private referenceMatrices: THREE.Matrix4[] = [];
+  private stationGroup: THREE.Group | null = null;
+  private stationMaterials: THREE.Material[] = [];
+  private asteroidMesh: THREE.InstancedMesh | null = null;
+  private asteroidMatrices: THREE.Matrix4[] = [];
+  private readonly scratchMatrix = new THREE.Matrix4();
 
   private readonly handleResizeBound: () => void;
 
@@ -113,14 +119,14 @@ export class SpaceRenderer {
       this.currentFov,
       window.innerWidth / window.innerHeight,
       0.5,
-      12000,
+      30000,
     );
 
     // 恆星方向光 ＋ 低環境光（對齊 GDD 第十六章）
     const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.4);
     sunLight.position.set(1, 0.7, 0.4).normalize();
     this.scene.add(sunLight);
-    this.scene.add(new THREE.AmbientLight(0x2d4366, 0.45));
+    this.scene.add(new THREE.AmbientLight(0x4a6690, 1.3));
 
     // 後處理泛光（Glow）
     this.composer = new EffectComposer(this.renderer);
@@ -138,6 +144,14 @@ export class SpaceRenderer {
     this.laserMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
     this.cannonGeo = new THREE.BoxGeometry(0.24, 0.24, 3.6);
     this.cannonMat = new THREE.MeshBasicMaterial({ color: 0xffc844 });
+    // 貨櫃實際約 1 m³，畫大一點並自發光，遠處才看得到
+    this.containerGeo = new THREE.BoxGeometry(3, 3, 5);
+    this.containerMat = new THREE.MeshStandardMaterial({
+      color: 0xc98a3a,
+      emissive: 0x7a4a10,
+      roughness: 0.6,
+      metalness: 0.4,
+    });
     // 靶船船身與機鼻以「半尺寸 = 1」建模，實際大小由 syncTargetSize 依受擊範圍縮放
     this.targetHullGeo = new THREE.BoxGeometry(2, 2, 2);
     this.targetHullMat = new THREE.MeshStandardMaterial({
@@ -150,6 +164,7 @@ export class SpaceRenderer {
     this.targetShieldGeo = new THREE.SphereGeometry(1, 24, 18);
 
     this.sharedGeometries.push(
+      this.containerGeo,
       this.laserGeo,
       this.cannonGeo,
       this.targetHullGeo,
@@ -157,6 +172,7 @@ export class SpaceRenderer {
       this.targetShieldGeo,
     );
     this.sharedMaterials.push(
+      this.containerMat,
       this.laserMat,
       this.cannonMat,
       this.targetHullMat,
@@ -167,9 +183,9 @@ export class SpaceRenderer {
     this.playerRoot = new THREE.Group();
     const playerHullGeo = new THREE.BoxGeometry(8.0, 4.0, 14.0);
     const playerHullMat = new THREE.MeshStandardMaterial({
-      color: 0x3b485c,
-      roughness: 0.34,
-      metalness: 0.78,
+      color: 0x5b6d86,
+      roughness: 0.5,
+      metalness: 0.25,
     });
     this.playerHullMesh = new THREE.Mesh(playerHullGeo, playerHullMat);
     this.playerRoot.add(this.playerHullMesh);
@@ -196,7 +212,7 @@ export class SpaceRenderer {
     window.addEventListener('resize', this.handleResizeBound);
   }
 
-  /** 重新建構速度線太空微塵與遠處參考物（支援按 R 熱重載 effects.json） */
+  /** 重新建構速度線太空微塵與小行星（支援按 R 熱重載） */
   rebuildEffects(world: WorldSim): void {
     const effects = world.db.getEffects();
 
@@ -227,55 +243,79 @@ export class SpaceRenderer {
     this.dustLines = new THREE.LineSegments(dustGeo, dustMat);
     this.scene.add(this.dustLines);
 
-    // 2. 遠處參考方塊（InstancedMesh）
-    if (this.referenceFieldMesh) {
-      this.scene.remove(this.referenceFieldMesh);
-      this.referenceFieldMesh.geometry.dispose();
-      (this.referenceFieldMesh.material as THREE.Material).dispose();
-    }
-    const refCfg = effects.reference_field;
-    const rngRef = new SeededRng(refCfg.seed);
-    const refGeo = new THREE.BoxGeometry(1, 1, 1);
-    const refMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.72,
-      metalness: 0.35,
-    });
-    const instanced = new THREE.InstancedMesh(refGeo, refMat, refCfg.count);
-    this.referencePositions = [];
-    this.referenceMatrices = [];
+    this.rebuildAsteroids(world);
+    this.rebuildStation(world);
+  }
 
+  /** 太空站：直接用 station.json 的方塊組成，看到的外形就是會撞到的外形 */
+  private rebuildStation(world: WorldSim): void {
+    this.disposeStation();
+    if (!world.station) return;
+    const cfg = world.db.getStation();
+    const group = new THREE.Group();
+    const add = (center: Vec3, half: Vec3, mat: THREE.Material): void => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mat);
+      mesh.position.set(center.x, center.y, center.z);
+      group.add(mesh);
+    };
+    const hull = new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.7, metalness: 0.15 });
+    const strip = new THREE.MeshBasicMaterial({ color: 0x59d8ff });
+    const beacon = new THREE.MeshBasicMaterial({ color: 0xffb648 });
+    for (const part of cfg.parts) {
+      add(part.center_m, part.half_m, hull);
+      // 每個模組腰間一圈燈帶，遠看也分得出是人造物
+      const { x, y, z } = part.half_m;
+      if (y > 15) add(part.center_m, { x: x + 0.6, y: 1.4, z: z + 0.6 }, strip);
+    }
+    // 機庫口：面向 -Z 的發光框，標示對接方向
+    const port = cfg.dock_port_m;
+    for (const sx of [-1, 1]) {
+      add({ x: port.x + sx * 22, y: port.y, z: port.z + 7 }, { x: 1.5, y: 15, z: 1.5 }, beacon);
+      add({ x: port.x, y: port.y + sx * 15, z: port.z + 7 }, { x: 23, y: 1.5, z: 1.5 }, beacon);
+    }
+    this.stationGroup = group;
+    this.stationMaterials = [hull, strip, beacon];
+    this.scene.add(group);
+  }
+
+  private disposeStation(): void {
+    if (!this.stationGroup) return;
+    this.scene.remove(this.stationGroup);
+    for (const mesh of this.stationGroup.children) (mesh as THREE.Mesh).geometry.dispose();
+    for (const m of this.stationMaterials) m.dispose();
+    this.stationGroup = null;
+  }
+
+  /** 小行星（InstancedMesh）：位置與半徑直接讀模擬層，所見即所撞 */
+  private rebuildAsteroids(world: WorldSim): void {
+    if (this.asteroidMesh) {
+      this.scene.remove(this.asteroidMesh);
+      this.asteroidMesh.geometry.dispose();
+      (this.asteroidMesh.material as THREE.Material).dispose();
+    }
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.92,
+      metalness: 0.08,
+      flatShading: true,
+    });
+    const instanced = new THREE.InstancedMesh(geo, mat, world.asteroids.length);
+    instanced.frustumCulled = false;
+    const rng = new SeededRng(4242);
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    for (let i = 0; i < refCfg.count; i++) {
-      const pos = new THREE.Vector3(
-        rngRef.range(-refCfg.extent_m, refCfg.extent_m),
-        rngRef.range(-refCfg.extent_m, refCfg.extent_m),
-        rngRef.range(-refCfg.extent_m, refCfg.extent_m),
-      );
-      if (pos.length() < 200) {
-        pos.setLength(250);
-      }
-      const size = rngRef.range(refCfg.size_min_m, refCfg.size_max_m);
-      dummy.position.copy(pos);
-      dummy.rotation.set(
-        rngRef.range(0, Math.PI),
-        rngRef.range(0, Math.PI),
-        rngRef.range(0, Math.PI),
-      );
-      dummy.scale.setScalar(size);
+    this.asteroidMatrices = world.asteroids.map((a, i) => {
+      dummy.rotation.set(a.spin.x, a.spin.y, a.spin.z);
+      dummy.scale.setScalar(a.radiusM);
       dummy.updateMatrix();
-      this.referencePositions.push(pos);
-      this.referenceMatrices.push(dummy.matrix.clone());
-      instanced.setMatrixAt(i, dummy.matrix);
-
-      const shade = rngRef.range(0.16, 0.48);
-      color.setRGB(shade, shade * 1.06, shade * 1.18);
+      const shade = rng.range(0.2, 0.46);
+      color.setRGB(shade * 1.08, shade, shade * 0.9);
       instanced.setColorAt(i, color);
-    }
-    instanced.instanceMatrix.needsUpdate = true;
+      return dummy.matrix.clone();
+    });
     if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
-    this.referenceFieldMesh = instanced;
+    this.asteroidMesh = instanced;
     this.scene.add(instanced);
   }
 
@@ -359,6 +399,7 @@ export class SpaceRenderer {
     }
 
     // 2. 更新玩家船姿態（永遠置於渲染原點）
+    this.playerRoot.visible = p.alive;
     this.playerRoot.position.set(0, 0, 0);
     this.playerRoot.quaternion.set(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w);
     this.playerHullMesh.rotation.z = this.cameraMode === 'chase' ? p.bankDeg * DEG_TO_RAD : 0;
@@ -381,6 +422,8 @@ export class SpaceRenderer {
 
     // 3. 依目前視角設定攝影機位置
     const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.playerRoot.quaternion);
+    // 駕駛艙視角不畫自己的船身，否則機頭被陽光照亮時會變成一大片白
+    this.playerHullMesh.visible = this.cameraMode !== 'cockpit';
     if (this.cameraMode === 'cockpit') {
       const camOffset = new THREE.Vector3(0, 2.35, -1.8).applyQuaternion(
         this.playerRoot.quaternion,
@@ -439,16 +482,20 @@ export class SpaceRenderer {
       attr.needsUpdate = true;
     }
 
-    // 5. 更新遠處參考物位置（Camera-relative）
-    if (this.referenceFieldMesh) {
-      const mat = new THREE.Matrix4();
-      for (let i = 0; i < this.referenceMatrices.length; i++) {
-        mat.copy(this.referenceMatrices[i]);
-        const basePos = this.referencePositions[i];
-        mat.setPosition(basePos.x - px, basePos.y - py, basePos.z - pz);
-        this.referenceFieldMesh.setMatrixAt(i, mat);
-      }
-      this.referenceFieldMesh.instanceMatrix.needsUpdate = true;
+    // 5. 更新小行星位置（Camera-relative）
+    if (this.asteroidMesh) {
+      const mat = this.scratchMatrix;
+      world.asteroids.forEach((a, i) => {
+        mat.copy(this.asteroidMatrices[i]);
+        mat.setPosition(a.position.x - px, a.position.y - py, a.position.z - pz);
+        this.asteroidMesh?.setMatrixAt(i, mat);
+      });
+      this.asteroidMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    if (this.stationGroup && world.station) {
+      const s = world.station.position;
+      this.stationGroup.position.set(s.x - px, s.y - py, s.z - pz);
     }
 
     // 6. 同步靶船與護盾波紋動畫
@@ -511,6 +558,26 @@ export class SpaceRenderer {
       }
     }
 
+    // 7-1. 同步漂流貨櫃（緩慢自轉）
+    const activeContainers = new Set<number>();
+    for (const c of world.containers) {
+      activeContainers.add(c.id);
+      let mesh = this.containerMeshes.get(c.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.containerGeo, this.containerMat);
+        this.containerMeshes.set(c.id, mesh);
+        this.scene.add(mesh);
+      }
+      mesh.position.set(c.position.x - px, c.position.y - py, c.position.z - pz);
+      mesh.rotation.set(c.id + c.ageS * 0.3, c.id * 2 + c.ageS * 0.2, 0);
+    }
+    for (const [id, mesh] of this.containerMeshes) {
+      if (!activeContainers.has(id)) {
+        this.scene.remove(mesh);
+        this.containerMeshes.delete(id);
+      }
+    }
+
     // 8. 同步爆炸粒子
     const activeExpIds = new Set<number>();
     for (const exp of world.explosions) {
@@ -558,6 +625,28 @@ export class SpaceRenderer {
     };
   }
 
+  /** 任意世界座標在螢幕上的位置；在畫面外時收到邊緣（導航點標示用） */
+  projectMarker(world: WorldSim, pos: Vec3): { xPct: number; yPct: number; onScreen: boolean } {
+    const rel = new THREE.Vector3(
+      pos.x - world.player.position.x,
+      pos.y - world.player.position.y,
+      pos.z - world.player.position.z,
+    );
+    const cam = rel.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    const ndc = rel.project(this.camera);
+    const xPct = (ndc.x * 0.5 + 0.5) * 100;
+    const yPct = (-ndc.y * 0.5 + 0.5) * 100;
+    if (cam.z < -0.5 && xPct > 3 && xPct < 97 && yPct > 5 && yPct < 70) {
+      return { xPct, yPct, onScreen: true };
+    }
+    const len = Math.hypot(cam.x, cam.y) || 1;
+    return {
+      xPct: Math.max(7, Math.min(93, 50 + (cam.x / len) * 46)),
+      yPct: Math.max(8, Math.min(68, 40 - (cam.y / len) * 34)),
+      onScreen: false,
+    };
+  }
+
   /**
    * 計算最近靶船的擋風玻璃全息投影狀態：
    * - 鎖定框螢幕位置（畫面內顯示方框、畫面外計算貼邊箭頭角度）
@@ -568,7 +657,7 @@ export class SpaceRenderer {
     if (!nearest) {
       return {
         hasTarget: false,
-        targetId: '',
+        nameKey: '',
         distanceM: 0,
         shieldRatio: 0,
         inFront: false,
@@ -612,7 +701,7 @@ export class SpaceRenderer {
     const edgeAngleDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
 
     // 前置預判點（Lead Pip）：兩次迭代估算子彈飛行時間
-    const projSpeed = Math.max(p.getActiveWeapon().projectile_speed_mps, 100);
+    const projSpeed = Math.max(p.getActiveWeapon()?.projectile_speed_mps ?? 0, 100);
     const relVel = new THREE.Vector3(
       t.velocity.x - p.velocity.x,
       t.velocity.y - p.velocity.y,
@@ -628,11 +717,12 @@ export class SpaceRenderer {
     const leadXPct = (leadNdc.x * 0.5 + 0.5) * 100;
     const leadYPct = (-leadNdc.y * 0.5 + 0.5) * 100;
     const leadVisible =
+      p.getActiveWeapon() !== null &&
       leadCam.z < -0.5 && leadXPct >= 2 && leadXPct <= 98 && leadYPct >= 4 && leadYPct <= 96;
 
     return {
       hasTarget: true,
-      targetId: t.id,
+      nameKey: world.db.getShip(t.shipId).name_key,
       distanceM: nearest.distanceM,
       shieldRatio: t.shieldMax > 0 ? t.shield / t.shieldMax : 0,
       inFront,
@@ -673,13 +763,14 @@ export class SpaceRenderer {
   dispose(): void {
     window.removeEventListener('resize', this.handleResizeBound);
     this.skybox.dispose();
+    this.disposeStation();
     if (this.dustLines) {
       this.dustLines.geometry.dispose();
       (this.dustLines.material as THREE.Material).dispose();
     }
-    if (this.referenceFieldMesh) {
-      this.referenceFieldMesh.geometry.dispose();
-      (this.referenceFieldMesh.material as THREE.Material).dispose();
+    if (this.asteroidMesh) {
+      this.asteroidMesh.geometry.dispose();
+      (this.asteroidMesh.material as THREE.Material).dispose();
     }
     for (const visual of this.targetVisuals.values()) {
       visual.shieldMat.dispose();
@@ -691,6 +782,8 @@ export class SpaceRenderer {
     for (const g of this.sharedGeometries) g.dispose();
     for (const m of this.sharedMaterials) m.dispose();
     this.composer.dispose();
+    this.bloomPass.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

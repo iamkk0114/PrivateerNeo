@@ -1,0 +1,12 @@
+{
+  "_comment": "商品。來源：GDD 第七章第 2 節。標準貨櫃 1 m³ = 1,000 L；mass_u：1 = 100 g。",
+  "container_volume_l": 1000,
+  "items": {
+    "food": { "name_key": "CARGO_FOOD", "mass_u": 6000, "base_price_cr": 14000 },
+    "medical": { "name_key": "CARGO_MEDICAL", "mass_u": 3000, "base_price_cr": 36000 },
+    "iron_ore": { "name_key": "CARGO_IRON_ORE", "mass_u": 25000, "base_price_cr": 50000 },
+    "luxury": { "name_key": "CARGO_LUXURY", "mass_u": 4000, "base_price_cr": 88000 },
+    "copper": { "name_key": "CARGO_COPPER", "mass_u": 30000, "base_price_cr": 97000 },
+    "electronics": { "name_key": "CARGO_ELECTRONICS", "mass_u": 2500, "base_price_cr": 105000 }
+  }
+}

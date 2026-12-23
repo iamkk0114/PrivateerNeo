@@ -1,6 +1,6 @@
 # Privateer Neo — 專案交接文件（HANDOFF）
 
-* **更新日期**：2026-12-21
+* **更新日期**：2026-12-23（第一階段垂直切片完成，細節見 [`stage1_notes.md`](stage1_notes.md)）
 * **專案路徑**：`D:\My Git\PrivateerNeo`
 * **目前分支**：`main`（基準 commit：`eee4a65`）
 * **歷史備份分支**：`archive/godot-stage0`（完整保留轉向 Web 前的 Godot 4 階段 0 程式碼，供對照參考）
@@ -56,7 +56,18 @@
 
 ---
 
-## 三、檔案地圖
+### 4. 第一階段新增的主要模組
+* `src/sim/game_session.ts`：停靠與飛行的切換、港口快照；`GameState` 是整份遊戲進度。
+* `src/sim/ship_instance.ts`、`cargo.ts`：每艘船裝了什麼、載了什麼的純資料。
+* `src/sim/pirate_ai.ts`、`behavior_table.ts`、`autopilot.ts`：海盜行為（規則在 `data/behaviors/pirate.json`）。
+* `src/sim/station_control.ts`、`collision.ts`、`asteroids.ts`：降落管制、碰撞、小行星。
+* `src/sim/shop.ts`、`market.ts`、`outfit.ts`：站內服務、買賣、改裝。
+* `src/ui/station/`：React 太空站介面；`src/ui/mfd*.ts`：左右 MFD。
+* 新增 JSON 檔時，只要在 `src/sim/data_manifest.ts` 登記一次。
+
+---
+
+## 三、檔案地圖（階段 0 時的版本，第一階段新增檔案見上一節）
 
 ```text
 PrivateerNeo/
@@ -128,6 +139,11 @@ npm.cmd run build
 
 # Node.js 自動戰鬥平衡驗證
 npm.cmd run sim:balance
+
+# 規則檢查、遭遇戰統計、完整一輪自動試玩
+npm.cmd run sim:checks
+npm.cmd run sim:encounter
+npm.cmd run sim:loop
 ```
 
 ---
@@ -142,10 +158,8 @@ npm.cmd run sim:balance
   * 將方塊飛船替換為低多邊形硬表面 `.glb` 模型（或模組化幾何拼接），搭配掛點自動綁定。
   * 實作第一座太空站 2D 場景（預渲染／AI 插畫 ＋ SVG 多邊形熱區），切入進站釋放 3D（`SpaceRenderer.dispose()`）的混合雙模式。
 
-### 系統開發路線（GDD 第十五章：第一階段垂直切片）
-可與視覺路線穿插，每次一個可驗證的小步驟：
-1. **能量優先模式（攻擊／防禦／機動／均衡）與子系統開關**（`data/power.json` 已預留 `priority_modes` 欄位）。
-2. **碰撞傷害**（GDD 第五章 4 節公式）與 **海盜立場行為表**（JSON 驅動：勒索、攻擊、逃跑）。
-3. **脫離戰鬥三途徑**：速度脫離（8,000 m 維持 5 秒）、緊急躍遷充能、降落脫離（主動通知、一鍵確認）。
-4. **太空站 2D 介面**（建議到此階段引入 React）：簡單商品買賣、最小改裝畫面（更換小型雷射／小型機砲、安裝後燃器）。
-5. **Web Audio API 音效**：雷射、機砲、護盾受擊、爆炸、低電量警告與引擎低頻音（於首次點擊解鎖）。
+### 系統開發路線
+第一階段垂直切片已完成（[`stage1_notes.md`](stage1_notes.md)）。試玩後依回饋調整數值，再從這些項目挑：
+1. **存檔**：`GameState` 已是可序列化的純資料，接上 `IndexedDB` 與 `.json` 匯出／匯入即可。
+2. **Web Audio API 音效**：雷射、機砲、護盾受擊、爆炸、低電量警告與引擎低頻音（於首次點擊解鎖）。
+3. GDD 第十五章後續階段：多星系、自動導航、完整經濟等。

@@ -65,6 +65,7 @@ export interface WeaponConfig {
   shots_per_s: number;
   energy_per_shot_e: number;
   projectile_speed_mps: number;
+  projectile_radius_m: number;
   range_m: number;
   shield_pierce_ratio: number;
   shield_mult: number;
@@ -121,7 +122,26 @@ export interface PowerConfig {
   assist_recover_energy_e_per_mps: number;
   shield_regen_e_per_point: number;
   shield_regen_delay_s: number;
-  priority_modes: Record<string, string[]>;
+  jump_charge: {
+    energy_e: number;
+    max_rate_e_per_s: number;
+    hold_s: number;
+  };
+  default_priority_mode: string;
+  /** 模式 id → 供電順序；另含 _comment 字串，讀取時略過 */
+  priority_modes: Record<string, PowerChannel[] | string>;
+}
+
+/** 可由優先模式排序的四個供電對象（GDD 第三章 5-2） */
+export type PowerChannel = 'weapons' | 'shield' | 'engine' | 'jump';
+
+export interface LoadClassConfig {
+  id: string;
+  name_key: string;
+  max_ratio: number | null;
+  maneuver_mult: number;
+  jump_energy_mult: number;
+  can_jump: boolean;
 }
 
 export interface EffectsConfig {
@@ -131,18 +151,156 @@ export interface EffectsConfig {
     particle_size_m: number;
     color: [number, number, number];
   };
-  reference_field: {
-    seed: number;
-    count: number;
-    extent_m: number;
-    size_min_m: number;
-    size_max_m: number;
+}
+
+export interface CollisionConfig {
+  safe_speed_mps: number;
+  damage_per_mps: number;
+  shield_absorb_ratio: number;
+  repeat_cooldown_s: number;
+  restitution: number;
+}
+
+export interface CommodityConfig {
+  name_key: string;
+  mass_u: number;
+  base_price_cr: number;
+}
+
+export interface CommoditiesConfig {
+  container_volume_l: number;
+  items: Record<string, CommodityConfig>;
+}
+
+export interface BehaviorRule {
+  if?: string;
+  do?: string;
+  else?: string;
+  demand_cargo_ratio?: number;
+}
+
+export interface BehaviorTable {
+  role: string;
+  defaults: { aggression: number; cowardice_threshold: number; greed: number };
+  on_detect_player: BehaviorRule[];
+  on_cargo_jettisoned: BehaviorRule[];
+  on_hail_refused: BehaviorRule[];
+  on_attacked: BehaviorRule[];
+  on_ally_destroyed: BehaviorRule[];
+  on_low_hull: BehaviorRule[];
+  tuning: {
+    much_stronger_ratio: number;
+    hail_range_m: number;
+    hail_timeout_s: number;
+    shadow_distance_m: number;
+    loot_time_limit_s: number;
+    fire_range_m: number;
+    fire_cone_deg: number;
+    aim_error_deg: number;
+    aim_error_hold_s: number;
+    close_range_m: number;
+    break_off_distance_m: number;
+    /** 進入 close_range_m 後的接近速度；越小開火窗口越長 */
+    attack_closing_mps: number;
+    break_off_time_s: number;
+    reengage_distance_m: number;
+    afterburner_min_distance_m: number;
+    afterburner_start_ratio: number;
+    afterburner_stop_ratio: number;
+    give_up_distance_m: number;
+    give_up_s: number;
+    /** 逃跑時先全力拉開距離，這麼久之後才開始躍遷充能 */
+    flee_jump_delay_s: number;
   };
+}
+
+export interface EncounterConfig {
+  first_delay_s: [number, number];
+  next_delay_s: [number, number];
+  spawn_distance_m: [number, number];
+  group_weights: Array<{ count: number; weight: number }>;
+  first_always_single: boolean;
+  pirate_cargo_containers: [number, number];
+  pirate_cargo_table: Array<{ commodity: string; weight: number }>;
+  wreck_drop_ratio: number;
+  disengage_distance_m: number;
+  disengage_hold_s: number;
+  container_pickup_radius_m: number;
+  container_lifetime_s: number;
+  jettison_speed_mps: number;
+  jettison_repick_delay_s: number;
+  signature: { normal: number; shield_off: number; afterburner: number; jump_charging: number };
+}
+
+export interface NavPointConfig {
+  id: string;
+  name_key: string;
+  position_m: Vec3;
+  /** 躍遷抵達時離導航點多遠 */
+  arrival_distance_m: number;
+}
+
+export interface AsteroidFieldConfig {
+  seed: number;
+  count: number;
+  center_m: Vec3;
+  extent_m: number;
+  clear_radius_m: number;
+  radius_min_m: number;
+  radius_max_m: number;
+}
+
+export interface SystemConfig {
+  jump_arrival_speed_mps: number;
+  nav_points: NavPointConfig[];
+  asteroid_fields: AsteroidFieldConfig[];
+  drift_cargo: {
+    nav_id: string;
+    containers: [number, number];
+    radius_m: [number, number];
+    table: Array<{ commodity: string; weight: number }>;
+  };
+}
+
+export interface StationConfig {
+  nav_id: string;
+  safe_radius_m: number;
+  hail_radius_m: number;
+  combat_dock_radius_m: number;
+  dock_duration_s: number;
+  dock_max_speed_mps: number;
+  dock_port_m: Vec3;
+  launch_point_m: Vec3;
+  launch_speed_mps: number;
+  refuse_countdown_s: number;
+  ram_fine_cr: number;
+  ram_violations_to_wanted: number;
+  wanted_clear_fine_cr: number;
+  repair_price_ratio: number;
+  days_per_landing: number;
+  days_per_battle: number;
+  parts: Array<{ center_m: Vec3; half_m: Vec3 }>;
+}
+
+export interface StartConfig {
+  ship_id: string;
+  money_cr: number;
+  cargo: Record<string, number>;
+}
+
+export interface MarketConfig {
+  step_days: number;
+  step_change_ratio: number;
+  mean_revert_ratio: number;
+  max_drift_ratio: number;
+  spread_ratio: number;
+  outfit_trade_in_ratio: number;
+  outfit_weapons: string[];
+  outfit_equipment: Array<{ id: string; compartment: CompartmentId }>;
 }
 
 /** 練習用靶船的生成與繞圈巡航數值 */
 export interface TargetPracticeConfig {
-  initial_spawn_distance_m: number;
   spawn_distance_m: number;
   orbit: {
     radius_m: number;
@@ -159,6 +317,16 @@ export interface GameDataBundle {
   power: PowerConfig;
   effects: EffectsConfig;
   target_practice: TargetPracticeConfig;
+  collision: CollisionConfig;
+  system: SystemConfig;
+  commodities: CommoditiesConfig;
+  behaviors: Record<string, BehaviorTable>;
+  encounters: EncounterConfig;
+  station: StationConfig;
+  start: StartConfig;
+  market: MarketConfig;
+  load_classes: { classes: LoadClassConfig[] };
+  strings: Record<string, string>;
 }
 
 /** 船艦控制輸入（每幀餵給 ShipSim，與鍵盤／手把／AI 完全解耦） */
@@ -172,3 +340,14 @@ export interface ShipControlInput {
   toggleFlightAssistJustPressed: boolean;
   switchWeaponJustPressed: boolean;
 }
+
+export const IDLE_INPUT: Readonly<ShipControlInput> = {
+  throttleAxis: 0,
+  yawAxis: 0,
+  pitchAxis: 0,
+  rollAxis: 0,
+  afterburner: false,
+  firePrimary: false,
+  toggleFlightAssistJustPressed: false,
+  switchWeaponJustPressed: false,
+};

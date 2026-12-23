@@ -22,6 +22,10 @@ export function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) };
+}
+
 export function vec3(x = 0, y = 0, z = 0): Vec3 {
   return { x, y, z };
 }
@@ -126,6 +130,26 @@ export function rotateVec3ByQuat(v: Vec3, q: Quat): Vec3 {
 /** 用四元數逆旋轉向量（世界 → 局部） */
 export function inverseRotateVec3ByQuat(v: Vec3, q: Quat): Vec3 {
   return rotateVec3ByQuat(v, { x: -q.x, y: -q.y, z: -q.z, w: q.w });
+}
+
+/** 往目標姿態旋轉，最多轉 maxRad 弧度 */
+export function rotateQuatToward(from: Quat, to: Quat, maxRad: number): Quat {
+  let dot = from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w;
+  // q 與 -q 是同一個姿態，取較近的那一側
+  const sign = dot < 0 ? -1 : 1;
+  dot = Math.min(1, Math.abs(dot));
+  const angle = 2 * Math.acos(dot);
+  if (angle <= maxRad || angle < 1e-6) return to;
+  const half = angle / 2;
+  const t = maxRad / angle;
+  const a = Math.sin((1 - t) * half) / Math.sin(half);
+  const b = (Math.sin(t * half) / Math.sin(half)) * sign;
+  return normalizeQuat({
+    x: from.x * a + to.x * b,
+    y: from.y * a + to.y * b,
+    z: from.z * a + to.z * b,
+    w: from.w * a + to.w * b,
+  });
 }
 
 /** 取得船頭方向（局部 -Z 轉世界座標） */
@@ -263,16 +287,13 @@ export function segmentHitShipOBB(
   const localHit = addVec3(p0, scaleVec3(d, tMin));
   const worldHit = addVec3(shipPos, rotateVec3ByQuat(localHit, shipRot));
 
-  // 依局部命中點的歸一化座標決定命中的四個分區（船頭是 -Z、左舷 -X、右舷 +X、後艙 +Z）
-  const nx = localHit.x / Math.max(halfExtents.x, 1e-4);
-  const nz = localHit.z / Math.max(halfExtents.z, 1e-4);
+  return { t: tMin, point: worldHit, compartment: classifyCompartment(localHit, halfExtents) };
+}
 
-  let compartment: CompartmentId;
-  if (Math.abs(nz) >= Math.abs(nx)) {
-    compartment = nz <= 0 ? 'front' : 'aft';
-  } else {
-    compartment = nx < 0 ? 'port' : 'starboard';
-  }
-
-  return { t: tMin, point: worldHit, compartment };
+/** 依船體局部座標判斷屬於哪個分區（船頭是 -Z、左舷 -X、右舷 +X、後艙 +Z） */
+export function classifyCompartment(local: Vec3, halfExtents: Vec3): CompartmentId {
+  const nx = local.x / Math.max(halfExtents.x, 1e-4);
+  const nz = local.z / Math.max(halfExtents.z, 1e-4);
+  if (Math.abs(nz) >= Math.abs(nx)) return nz <= 0 ? 'front' : 'aft';
+  return nx < 0 ? 'port' : 'starboard';
 }

@@ -1,5 +1,5 @@
 import { clamp } from '../sim/math.ts';
-import type { ShipControlInput } from '../sim/types.ts';
+import { IDLE_INPUT, type ShipControlInput } from '../sim/types.ts';
 import {
   createDefaultBindings,
   loadBindings,
@@ -8,13 +8,6 @@ import {
   type AxisActionId,
   type InputBindings,
 } from './bindings.ts';
-
-export interface DebugActions {
-  reloadDataJustPressed: boolean;
-  spawnTargetJustPressed: boolean;
-  toggleOrbitJustPressed: boolean;
-  toggleCameraJustPressed: boolean;
-}
 
 /**
  * InputManager：鍵盤＋原生手把（Gamepad API）統一輸入層。
@@ -146,16 +139,7 @@ export class InputManager {
 
   sampleShipInput(): ShipControlInput {
     if (this.paused) {
-      return {
-        throttleAxis: 0,
-        yawAxis: 0,
-        pitchAxis: 0,
-        rollAxis: 0,
-        afterburner: false,
-        firePrimary: false,
-        toggleFlightAssistJustPressed: false,
-        switchWeaponJustPressed: false,
-      };
+      return { ...IDLE_INPUT };
     }
 
     const pad = this.getActiveGamepad();
@@ -190,21 +174,13 @@ export class InputManager {
     };
   }
 
-  sampleDebugActions(): DebugActions {
-    if (this.paused) {
-      return {
-        reloadDataJustPressed: false,
-        spawnTargetJustPressed: false,
-        toggleOrbitJustPressed: false,
-        toggleCameraJustPressed: false,
-      };
-    }
-    const pad = this.getActiveGamepad();
-    return {
-      reloadDataJustPressed: this.consumeActionJustPressed('debug_reload_data', pad),
-      spawnTargetJustPressed: this.consumeActionJustPressed('debug_spawn_target', pad),
-      toggleOrbitJustPressed: this.consumeActionJustPressed('debug_toggle_orbit', pad),
-      toggleCameraJustPressed: this.consumeActionJustPressed('toggle_camera_view', pad),
-    };
+  /** 單發動作（切換模式、確認對接等）：按下的那一幀回傳 true。每個畫面幀呼叫一次。 */
+  consumePressed(action: ActionId): boolean {
+    return !this.paused && this.consumeActionJustPressed(action, this.getActiveGamepad());
+  }
+
+  /** 切換場景時丟掉尚未處理的按鍵，避免在站內按的鍵到太空才生效 */
+  clearJustPressed(): void {
+    this.justPressedKeys.clear();
   }
 }

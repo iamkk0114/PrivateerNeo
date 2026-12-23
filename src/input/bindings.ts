@@ -17,6 +17,18 @@ export type ActionId =
   | 'afterburner'
   | 'toggle_flight_assist'
   | 'toggle_camera_view'
+  | 'cycle_priority_mode'
+  | 'toggle_shield'
+  | 'jump_drive'
+  | 'cycle_nav'
+  | 'request_dock'
+  | 'pay_fine'
+  | 'comply_hail'
+  | 'refuse_hail'
+  | 'jettison_cargo'
+  | 'debug_spawn_pirate'
+  | 'cycle_left_mfd'
+  | 'cycle_right_mfd'
   | 'debug_reload_data'
   | 'debug_spawn_target'
   | 'debug_toggle_orbit';
@@ -54,10 +66,22 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'roll_left', label: '左翻滾' },
   { id: 'roll_right', label: '右翻滾' },
   { id: 'fire_primary', label: '開火' },
-  { id: 'switch_weapon', label: '切換雷射／機砲' },
+  { id: 'switch_weapon', label: '切換火力群組' },
   { id: 'afterburner', label: '後燃器（按住）' },
   { id: 'toggle_flight_assist', label: '開關飛行輔助' },
   { id: 'toggle_camera_view', label: '切換視角（駕駛艙／後方）' },
+  { id: 'cycle_priority_mode', label: '循環能量優先模式' },
+  { id: 'toggle_shield', label: '開關護盾回充' },
+  { id: 'jump_drive', label: '緊急躍遷（充能／取消／啟動）' },
+  { id: 'cycle_nav', label: '切換導航點' },
+  { id: 'request_dock', label: '確認對接' },
+  { id: 'pay_fine', label: '通訊繳清罰款' },
+  { id: 'comply_hail', label: '答應勒索（交貨）' },
+  { id: 'refuse_hail', label: '拒絕勒索' },
+  { id: 'jettison_cargo', label: '拋棄一櫃貨物' },
+  { id: 'debug_spawn_pirate', label: '生成海盜（除錯）' },
+  { id: 'cycle_left_mfd', label: '切換左螢幕頁面' },
+  { id: 'cycle_right_mfd', label: '切換右螢幕頁面' },
   { id: 'debug_spawn_target', label: '生成靶船（除錯）' },
   { id: 'debug_toggle_orbit', label: '靶船巡航開關（除錯）' },
   { id: 'debug_reload_data', label: '熱重載 JSON（除錯）' },
@@ -89,6 +113,18 @@ export function createDefaultBindings(): InputBindings {
       afterburner: { keyboard: 'ShiftLeft', gamepadButton: 1 }, // B / Circle
       toggle_flight_assist: { keyboard: 'KeyC', gamepadButton: 3 }, // Y / Triangle
       toggle_camera_view: { keyboard: 'KeyV', gamepadButton: 11 }, // R3
+      cycle_priority_mode: { keyboard: 'KeyZ', gamepadButton: 12 }, // D-Pad ↑
+      toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
+      jump_drive: { keyboard: 'KeyJ', gamepadButton: 14 }, // D-Pad ←
+      cycle_nav: { keyboard: 'KeyN', gamepadButton: 15 }, // D-Pad →
+      request_dock: { keyboard: 'KeyG', gamepadButton: 13 }, // D-Pad ↓
+      pay_fine: { keyboard: 'KeyP', gamepadButton: null },
+      comply_hail: { keyboard: 'KeyY', gamepadButton: null },
+      refuse_hail: { keyboard: 'KeyU', gamepadButton: null },
+      jettison_cargo: { keyboard: 'KeyB', gamepadButton: null },
+      debug_spawn_pirate: { keyboard: 'KeyI', gamepadButton: null },
+      cycle_left_mfd: { keyboard: 'KeyM', gamepadButton: null },
+      cycle_right_mfd: { keyboard: 'Comma', gamepadButton: null },
       debug_reload_data: { keyboard: 'KeyR', gamepadButton: null },
       debug_spawn_target: { keyboard: 'KeyT', gamepadButton: 9 }, // Start
       debug_toggle_orbit: { keyboard: 'KeyO', gamepadButton: 8 }, // Select/Back
@@ -165,5 +201,6 @@ export function formatKeyCode(code: string | null): string {
   if (!code) return '未綁定';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
+  if (code === 'Comma') return ',';
   return code;
 }

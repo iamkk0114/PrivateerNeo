@@ -1,10 +1,19 @@
 import type {
+  BehaviorTable,
+  CollisionConfig,
+  CommodityConfig,
   EffectsConfig,
+  EncounterConfig,
   EquipmentItemConfig,
   EquipmentTable,
   GameDataBundle,
+  LoadClassConfig,
+  MarketConfig,
   PowerConfig,
   ShipConfig,
+  StartConfig,
+  StationConfig,
+  SystemConfig,
   TargetPracticeConfig,
   WeaponConfig,
 } from './types.ts';
@@ -74,5 +83,61 @@ export class DataDB {
 
   getTargetPractice(): TargetPracticeConfig {
     return this.bundle.target_practice;
+  }
+
+  getCollision(): CollisionConfig {
+    return this.bundle.collision;
+  }
+
+  getSystem(): SystemConfig {
+    return this.bundle.system;
+  }
+
+  getCommodity(id: string): CommodityConfig {
+    const item = this.bundle.commodities.items[id];
+    if (!item) throw new Error(`DataDB: 找不到商品資料 "${id}"`);
+    return item;
+  }
+
+  getCommodityIds(): string[] {
+    return Object.keys(this.bundle.commodities.items);
+  }
+
+  getContainerVolumeL(): number {
+    return this.bundle.commodities.container_volume_l;
+  }
+
+  getBehavior(role: string): BehaviorTable {
+    const table = this.bundle.behaviors[role];
+    if (!table) throw new Error(`DataDB: 找不到行為表 "${role}"`);
+    return table;
+  }
+
+  getEncounters(): EncounterConfig {
+    return this.bundle.encounters;
+  }
+
+  getStation(): StationConfig {
+    return this.bundle.station;
+  }
+
+  getStart(): StartConfig {
+    return this.bundle.start;
+  }
+
+  getMarket(): MarketConfig {
+    return this.bundle.market;
+  }
+
+  getLoadClasses(): LoadClassConfig[] {
+    return this.bundle.load_classes.classes;
+  }
+
+  /** 查翻譯表並代入參數；找不到時直接回傳 key，方便發現漏翻 */
+  text(key: string, params: Record<string, string | number> = {}): string {
+    const template = this.bundle.strings[key] ?? key;
+    return template.replace(/\{(\w+)\}/g, (raw, name: string) =>
+      params[name] !== undefined ? String(params[name]) : raw,
+    );
   }
 }
