@@ -183,9 +183,9 @@ export class SpaceRenderer {
     this.playerRoot = new THREE.Group();
     const playerHullGeo = new THREE.BoxGeometry(8.0, 4.0, 14.0);
     const playerHullMat = new THREE.MeshStandardMaterial({
-      color: 0x3b485c,
-      roughness: 0.34,
-      metalness: 0.78,
+      color: 0x5b6d86,
+      roughness: 0.5,
+      metalness: 0.25,
     });
     this.playerHullMesh = new THREE.Mesh(playerHullGeo, playerHullMat);
     this.playerRoot.add(this.playerHullMesh);
@@ -258,7 +258,7 @@ export class SpaceRenderer {
       mesh.position.set(center.x, center.y, center.z);
       group.add(mesh);
     };
-    const hull = new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.55, metalness: 0.5 });
+    const hull = new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.7, metalness: 0.15 });
     const strip = new THREE.MeshBasicMaterial({ color: 0x59d8ff });
     const beacon = new THREE.MeshBasicMaterial({ color: 0xffb648 });
     for (const part of cfg.parts) {

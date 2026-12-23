@@ -846,7 +846,8 @@ body,
   flex: 1;
 }
 
-.station-bar nav button.active {
+.station-bar nav button.active,
+.station .station-bar nav button.active:hover {
   color: #04121e;
   background: #58d8ff;
   border-color: #58d8ff;
