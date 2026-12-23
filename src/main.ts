@@ -1,8 +1,10 @@
 import './styles.css';
 import { InputManager } from './input/input_manager.ts';
 import { SpaceRenderer } from './render/space_renderer.ts';
+import { addCargo } from './sim/cargo.ts';
 import { DataDB } from './sim/data_db.ts';
 import { loadGameData } from './sim/data_manifest.ts';
+import { createShipInstance } from './sim/ship_instance.ts';
 import type { GameDataBundle } from './sim/types.ts';
 import { WorldSim } from './sim/world_sim.ts';
 import { ControlsModal } from './ui/controls_modal.ts';
@@ -30,10 +32,18 @@ async function bootstrap(): Promise<void> {
 
   const initialBundle = await fetchGameDataBundle();
   const db = new DataDB(initialBundle);
-  const world = new WorldSim(db, 42);
+  const startShip = createShipInstance(db, 'hauler_starter');
+  addCargo(db, startShip, 'food', 10);
+  const world = new WorldSim(db, 42, startShip);
   const renderer = new SpaceRenderer(canvas, world);
   const input = new InputManager();
-  const hud = new HudView(hudLayer, () => {});
+  const hud = new HudView(hudLayer, (command) => runCommand(command));
+
+  const runCommand = (command: string): void => {
+    if (command === 'comply') world.complyWithHail();
+    else if (command === 'refuse') world.refuseHail();
+    else if (command === 'jettison') world.jettisonOne();
+  };
 
   const reloadData = async (): Promise<void> => {
     try {
@@ -69,6 +79,7 @@ async function bootstrap(): Promise<void> {
     onSpawnTarget: spawnTarget,
     onToggleOrbit: toggleOrbit,
     onToggleCamera: toggleCamera,
+    onSpawnPirate: () => world.spawnPirates(1),
     onOpenControls: () => controlsModal.toggle(),
   });
 
@@ -93,6 +104,10 @@ async function bootstrap(): Promise<void> {
     if (input.consumePressed('cycle_priority_mode')) world.player.power.cyclePriorityMode();
     if (input.consumePressed('cycle_left_mfd')) hud.leftMfd.cycle();
     if (input.consumePressed('cycle_right_mfd')) hud.rightMfd.cycle();
+    if (input.consumePressed('comply_hail')) runCommand('comply');
+    if (input.consumePressed('refuse_hail')) runCommand('refuse');
+    if (input.consumePressed('jettison_cargo')) runCommand('jettison');
+    if (input.consumePressed('debug_spawn_pirate')) world.spawnPirates(1);
     if (input.consumePressed('toggle_shield')) world.player.toggleShield();
 
     // 開著設定視窗時暫停模擬，避免改按鍵時被打爆

@@ -19,6 +19,10 @@ export type ActionId =
   | 'toggle_camera_view'
   | 'cycle_priority_mode'
   | 'toggle_shield'
+  | 'comply_hail'
+  | 'refuse_hail'
+  | 'jettison_cargo'
+  | 'debug_spawn_pirate'
   | 'cycle_left_mfd'
   | 'cycle_right_mfd'
   | 'debug_reload_data'
@@ -64,6 +68,10 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'toggle_camera_view', label: '切換視角（駕駛艙／後方）' },
   { id: 'cycle_priority_mode', label: '循環能量優先模式' },
   { id: 'toggle_shield', label: '開關護盾回充' },
+  { id: 'comply_hail', label: '答應勒索（交貨）' },
+  { id: 'refuse_hail', label: '拒絕勒索' },
+  { id: 'jettison_cargo', label: '拋棄一櫃貨物' },
+  { id: 'debug_spawn_pirate', label: '生成海盜（除錯）' },
   { id: 'cycle_left_mfd', label: '切換左螢幕頁面' },
   { id: 'cycle_right_mfd', label: '切換右螢幕頁面' },
   { id: 'debug_spawn_target', label: '生成靶船（除錯）' },
@@ -99,6 +107,10 @@ export function createDefaultBindings(): InputBindings {
       toggle_camera_view: { keyboard: 'KeyV', gamepadButton: 11 }, // R3
       cycle_priority_mode: { keyboard: 'KeyZ', gamepadButton: 12 }, // D-Pad ↑
       toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
+      comply_hail: { keyboard: 'KeyY', gamepadButton: null },
+      refuse_hail: { keyboard: 'KeyU', gamepadButton: null },
+      jettison_cargo: { keyboard: 'KeyB', gamepadButton: null },
+      debug_spawn_pirate: { keyboard: 'KeyI', gamepadButton: null },
       cycle_left_mfd: { keyboard: 'KeyM', gamepadButton: null },
       cycle_right_mfd: { keyboard: 'Comma', gamepadButton: null },
       debug_reload_data: { keyboard: 'KeyR', gamepadButton: null },

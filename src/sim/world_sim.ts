@@ -6,6 +6,7 @@ import {
   shipVsSphere,
   type ShipContact,
 } from './collision.ts';
+import { addCargo, pickCargoWorth, removeCargo, totalCargo } from './cargo.ts';
 import type { DataDB } from './data_db.ts';
 import {
   addVec3,
@@ -13,15 +14,19 @@ import {
   getForward,
   inverseRotateVec3ByQuat,
   lengthVec3,
+  normalizeVec3,
   quatLookDirection,
   scaleVec3,
   segmentHitShipOBB,
   subVec3,
   vec3,
 } from './math.ts';
+import { PirateAi, type PirateContext } from './pirate_ai.ts';
 import { SeededRng } from './rng.ts';
+import type { ShipInstance } from './ship_instance.ts';
 import { ShipSim, type FiredProjectileSpec, type HitFeedback } from './ship_sim.ts';
 import type { ShipControlInput, Vec3, CompartmentId } from './types.ts';
+import type { CargoContainer, EmitEvent, WorldEvent } from './world_types.ts';
 
 export interface ActiveProjectile extends FiredProjectileSpec {
   id: number;
@@ -71,6 +76,11 @@ export class WorldSim {
   public explosions: ExplosionEvent[] = [];
   public recentHits: HitLogEntry[] = [];
   public asteroids: Asteroid[] = [];
+  public containers: CargoContainer[] = [];
+  /** 海盜 AI，以船的 id 對應；不在這裡的 targets 是練習靶船 */
+  public readonly pirates = new Map<string, PirateAi>();
+  /** 最近的通訊與系統訊息，新的在前 */
+  public events: WorldEvent[] = [];
   public simTimeS = 0;
   public targetOrbitEnabled = true;
 
@@ -78,19 +88,21 @@ export class WorldSim {
   private nextTargetId = 1;
   private nextExplosionId = 1;
   private nextHitId = 1;
+  private nextEventId = 1;
+  private nextContainerId = 1;
+  private encounterCount = 0;
+  private encounterInS = 0;
   /** 同一對物體上次計算碰撞傷害的時間，避免連續扣血 */
   private collisionTimes = new Map<string, number>();
   private targetOrbits = new Map<string, TargetOrbitState>();
 
-  constructor(db: DataDB, seed = 42) {
+  constructor(db: DataDB, seed = 42, playerInstance?: ShipInstance) {
     this.db = db;
     this.rng = new SeededRng(seed);
-    this.player = new ShipSim(db, 'player', 'hauler_starter', true);
+    this.player = new ShipSim(db, 'player', 'hauler_starter', true, playerInstance);
 
     this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
-
-    // 開局在玩家前方先放一艘靶船方便立即試射
-    this.spawnTargetAhead(db.getTargetPractice().initial_spawn_distance_m);
+    this.encounterInS = this.rng.range(...db.getEncounters().first_delay_s);
 
     db.onReload(() => {
       this.player.applyData(false);
@@ -131,7 +143,236 @@ export class WorldSim {
     return target;
   }
 
-  /** 取得離玩家最近的存活靶船，供 HUD 顯示護盾與分區裝甲 */
+  emit: EmitEvent = (kind, key, params = {}) => {
+    this.events.unshift({ id: this.nextEventId++, timeS: this.simTimeS, kind, key, params });
+    if (this.events.length > 12) this.events.pop();
+  };
+
+  /** 在玩家周圍的雷達範圍內生成一組海盜。count 不給時依權重表抽 */
+  spawnPirates(count?: number): void {
+    const cfg = this.db.getEncounters();
+    const single = this.encounterCount === 0 && cfg.first_always_single;
+    const n = count ?? (single ? 1 : this.rng.weighted(cfg.group_weights).count);
+    this.encounterCount++;
+
+    // 多半從前方半球來，玩家比較看得到
+    const forward = getForward(this.player.rotation);
+    const dir = normalizeVec3(
+      addVec3(
+        scaleVec3(forward, 0.7),
+        vec3(this.rng.range(-1, 1), this.rng.range(-0.4, 0.4), this.rng.range(-1, 1)),
+      ),
+    );
+    const base = addVec3(this.player.position, scaleVec3(dir, this.rng.range(...cfg.spawn_distance_m)));
+    for (let i = 0; i < n; i++) {
+      const ship = new ShipSim(this.db, `pirate_${this.nextTargetId++}`, 'pirate_basic', false);
+      ship.position = addVec3(base, vec3(i * 160, i * 40, 0));
+      ship.rotation = quatLookDirection(subVec3(this.player.position, ship.position));
+      ship.throttle = 1;
+      ship.speedMps = ship.getMaxSpeedMps();
+      ship.velocity = scaleVec3(getForward(ship.rotation), ship.speedMps);
+      const crates = this.rng.int(...cfg.pirate_cargo_containers);
+      for (let c = 0; c < crates; c++) {
+        addCargo(this.db, ship.instance, this.rng.weighted(cfg.pirate_cargo_table).commodity, 1);
+      }
+      ship.refreshLoad();
+      this.targets.push(ship);
+      this.pirates.set(ship.id, new PirateAi(this.db, ship));
+    }
+    this.emit('alert', 'SYS_CONTACT', { count: n });
+  }
+
+  /** 正在勒索玩家的海盜（有多艘時取剩餘時間最短的） */
+  getHailingPirate(): PirateAi | null {
+    const hailing = [...this.pirates.values()].filter((ai) => ai.isHailing);
+    return hailing.sort((a, b) => a.hailLeftS - b.hailLeftS)[0] ?? null;
+  }
+
+  /** 威脅玩家的船（算進戰鬥中）；練習靶船不算 */
+  getHostiles(): PirateAi[] {
+    return [...this.pirates.values()].filter((ai) => ai.ship.alive && ai.hostile);
+  }
+
+  /** 答應勒索：自動拋出剛好足額的貨櫃 */
+  complyWithHail(): void {
+    const ai = this.getHailingPirate();
+    if (!ai) return;
+    const missing = ai.demandCr - ai.jettisonedCr;
+    this.jettison(pickCargoWorth(this.db, this.player.instance, missing));
+  }
+
+  refuseHail(): void {
+    const ctx = this.pirateContext();
+    for (const ai of this.pirates.values()) ai.onHailRefused(ctx);
+  }
+
+  /** 拋出一櫃最便宜的貨（減重或應付勒索） */
+  jettisonOne(): void {
+    const cheapest = Object.keys(totalCargo(this.player.instance)).sort(
+      (a, b) => this.db.getCommodity(a).base_price_cr - this.db.getCommodity(b).base_price_cr,
+    )[0];
+    if (cheapest) this.jettison([cheapest]);
+    else this.emit('system', 'SYS_NOTHING_TO_JETTISON');
+  }
+
+  private jettison(commodityIds: string[]): void {
+    const cfg = this.db.getEncounters();
+    const p = this.player;
+    const back = scaleVec3(getForward(p.rotation), -1);
+    let valueCr = 0;
+    for (const [i, id] of commodityIds.entries()) {
+      if (removeCargo(p.instance, id, 1) === 0) continue;
+      const item = this.db.getCommodity(id);
+      valueCr += item.base_price_cr;
+      const spread = vec3(this.rng.range(-3, 3), this.rng.range(-3, 3), 0);
+      this.spawnContainer(
+        id,
+        addVec3(p.position, scaleVec3(back, p.halfExtents.z + 4 + i * 5)),
+        addVec3(addVec3(p.velocity, scaleVec3(back, cfg.jettison_speed_mps)), spread),
+        cfg.jettison_repick_delay_s,
+      );
+      this.emit('system', 'SYS_JETTISON', { name: this.db.text(item.name_key) });
+    }
+    p.refreshLoad();
+    if (valueCr === 0) return;
+    const ctx = this.pirateContext();
+    for (const ai of this.pirates.values()) ai.onCargoJettisoned(ctx, valueCr);
+  }
+
+  private spawnContainer(
+    commodityId: string,
+    position: Vec3,
+    velocity: Vec3,
+    noPlayerPickupS = 0,
+    lifetimeS: number | null = this.db.getEncounters().container_lifetime_s,
+  ): void {
+    this.containers.push({
+      id: this.nextContainerId++,
+      commodityId,
+      position,
+      velocity,
+      ageS: 0,
+      lifetimeS,
+      noPlayerPickupS,
+    });
+  }
+
+  private getPlayerSignature(): number {
+    const sig = this.db.getEncounters().signature;
+    const p = this.player;
+    let mult = sig.normal;
+    if (!p.shieldEnabled) mult *= sig.shield_off;
+    if (p.afterburnerActive) mult *= sig.afterburner;
+    if (p.jumpPhase !== 'idle') mult *= sig.jump_charging;
+    return mult;
+  }
+
+  private pirateContext(): PirateContext {
+    return {
+      db: this.db,
+      rng: this.rng,
+      player: this.player,
+      containers: this.containers,
+      obstacles: this.asteroids,
+      playerSignature: this.getPlayerSignature(),
+      emit: this.emit,
+    };
+  }
+
+  /** 海盜決策、飛行與開火；躍遷完成或離開後移除 */
+  private updatePirates(dt: number): void {
+    const ctx = this.pirateContext();
+    const leaveDistance = this.db.getEncounters().disengage_distance_m;
+    for (const [id, ai] of this.pirates) {
+      if (!ai.ship.alive) continue;
+      this.addProjectiles(ai.ship.step(dt, ai.step(dt, ctx)));
+      if (ai.state === 'flee' && ai.ship.jumpPhase === 'ready') {
+        this.emit('system', 'SYS_PIRATE_JUMPED');
+        this.removeShip(id);
+      } else if (
+        !ai.hostile &&
+        lengthVec3(subVec3(ai.ship.position, this.player.position)) > leaveDistance
+      ) {
+        this.removeShip(id);
+      }
+    }
+  }
+
+  private removeShip(id: string): void {
+    this.pirates.delete(id);
+    this.targets = this.targets.filter((t) => t.id !== id);
+  }
+
+  /** 貨櫃漂流、消失，以及被玩家或海盜撿走 */
+  private updateContainers(dt: number): void {
+    const radius = this.db.getEncounters().container_pickup_radius_m;
+    const touches = (ship: ShipSim, c: CargoContainer): boolean =>
+      ship.alive && lengthVec3(subVec3(ship.position, c.position)) <= radius;
+    this.containers = this.containers.filter((c) => {
+      c.ageS += dt;
+      c.noPlayerPickupS = Math.max(0, c.noPlayerPickupS - dt);
+      c.position = addVec3(c.position, scaleVec3(c.velocity, dt));
+      if (c.lifetimeS !== null && c.ageS > c.lifetimeS) return false;
+
+      const item = this.db.getCommodity(c.commodityId);
+      for (const ai of this.pirates.values()) {
+        if (ai.state !== 'loot' || !touches(ai.ship, c)) continue;
+        if (addCargo(this.db, ai.ship.instance, c.commodityId, 1) === 0) continue;
+        ai.ship.refreshLoad();
+        ai.onLooted(item.base_price_cr);
+        return false;
+      }
+      if (c.noPlayerPickupS > 0 || !touches(this.player, c)) return true;
+      const name = this.db.text(item.name_key);
+      if (addCargo(this.db, this.player.instance, c.commodityId, 1) === 0) {
+        this.emit('system', 'SYS_HOLD_FULL', { name });
+        c.noPlayerPickupS = this.db.getEncounters().jettison_repick_delay_s;
+        return true;
+      }
+      this.player.refreshLoad();
+      this.emit('system', 'SYS_PICKUP', { name });
+      return false;
+    });
+  }
+
+  /** 遭遇計時：附近沒有海盜時才前進，時間到就生成一組 */
+  private updateEncounters(dt: number): void {
+    if (this.pirates.size > 0 || !this.player.alive) return;
+    this.encounterInS -= dt;
+    if (this.encounterInS > 0) return;
+    this.encounterInS = this.rng.range(...this.db.getEncounters().next_delay_s);
+    this.spawnPirates();
+  }
+
+  /** 船被擊毀：掉出部分貨物、通知同伴 */
+  reportDestroyed(ship: ShipSim): void {
+    if (!this.pirates.has(ship.id)) return;
+    this.emit('system', 'SYS_PIRATE_DESTROYED');
+    this.pirates.delete(ship.id);
+    const dropRatio = this.db.getEncounters().wreck_drop_ratio;
+    for (const [id, n] of Object.entries(totalCargo(ship.instance))) {
+      for (let i = 0; i < n; i++) {
+        if (this.rng.next() > dropRatio) continue;
+        const burst = vec3(this.rng.range(-8, 8), this.rng.range(-8, 8), this.rng.range(-8, 8));
+        // 殘骸保留一小部分原船速度，方便玩家追上
+        this.spawnContainer(id, { ...ship.position }, addVec3(scaleVec3(ship.velocity, 0.15), burst));
+      }
+    }
+    const ctx = this.pirateContext();
+    for (const ai of this.pirates.values()) ai.onAllyDestroyed(ctx);
+  }
+
+  private addProjectiles(specs: FiredProjectileSpec[]): void {
+    for (const spec of specs) {
+      this.projectiles.push({
+        ...spec,
+        id: this.nextProjectileId++,
+        prevPosition: { ...spec.position },
+      });
+    }
+  }
+
+  /** 取得離玩家最近的存活船艦，供 HUD 顯示護盾與分區裝甲 */
   getNearestTarget(): { ship: ShipSim; distanceM: number } | null {
     let best: ShipSim | null = null;
     let bestDist = Infinity;
@@ -151,18 +392,13 @@ export class WorldSim {
     this.simTimeS += dt;
 
     // 1. 更新玩家船與開火
-    const spawnedProjectiles = this.player.step(dt, playerInput);
-    for (const spec of spawnedProjectiles) {
-      this.projectiles.push({
-        ...spec,
-        id: this.nextProjectileId++,
-        prevPosition: { ...spec.position },
-      });
-    }
+    this.addProjectiles(this.player.step(dt, playerInput));
 
-    // 2. 更新靶船（護盾回充 ＋ 3-6 繞圈巡航）
+    // 2. 更新海盜與練習靶船（護盾回充 ＋ 繞圈巡航）
+    this.updateEncounters(dt);
+    this.updatePirates(dt);
     for (const target of this.targets) {
-      if (!target.alive) continue;
+      if (!target.alive || this.pirates.has(target.id)) continue;
 
       const orbit = this.targetOrbits.get(target.id);
       if (orbit && this.targetOrbitEnabled) {
@@ -189,7 +425,8 @@ export class WorldSim {
       target.regenShieldUnpowered(dt);
     }
 
-    // 3. 碰撞、投射物與爆炸
+    // 3. 碰撞、貨櫃、投射物與爆炸
+    this.updateContainers(dt);
     this.resolveCollisions();
     this.updateProjectiles(dt);
     this.targets = this.targets.filter((t) => t.alive);
@@ -225,6 +462,7 @@ export class WorldSim {
   }
 
   private projectileHitsShip(proj: ActiveProjectile): boolean {
+    const r = this.db.getWeapon(proj.weaponId).projectile_radius_m;
     for (const ship of this.aliveShips()) {
       if (ship.id === proj.ownerId) continue;
       const hit = segmentHitShipOBB(
@@ -232,11 +470,14 @@ export class WorldSim {
         proj.position,
         ship.position,
         ship.rotation,
-        ship.halfExtents,
+        addVec3(ship.halfExtents, vec3(r, r, r)),
       );
       if (!hit) continue;
       const feedback = ship.receiveHit(this.db.getWeapon(proj.weaponId), hit.compartment);
       this.recordHit(ship, hit.point, feedback);
+      if (proj.ownerId === this.player.id) {
+        this.pirates.get(ship.id)?.onAttackedByPlayer(this.pirateContext());
+      }
       return true;
     }
     return false;
@@ -262,6 +503,7 @@ export class WorldSim {
         ageS: 0,
         durationS: 1.2,
       });
+      this.reportDestroyed(ship);
     }
   }
 

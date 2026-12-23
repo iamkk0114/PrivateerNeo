@@ -283,6 +283,15 @@ export class ShipSim {
     return !this.mounts.some((m) => this.mountHasAmmo(m));
   }
 
+  getMaxSpeedMps(): number {
+    return this.flight.max_speed_mps;
+  }
+
+  /** 滿舵時放開按鍵，船頭還會再轉過多少（弧度），自動駕駛用來決定何時回舵 */
+  getTurnStopAngleRad(): number {
+    return 0.5 * this.flight.turn_rate_dps * DEG_TO_RAD * Math.max(this.flight.turn_ramp_s, 0.05);
+  }
+
   toggleShield(): void {
     this.shieldEnabled = !this.shieldEnabled;
   }

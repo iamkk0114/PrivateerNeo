@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sim:balance": "tsx tools/sim_balance.ts",
+    "sim:encounter": "tsx tools/sim_encounter.ts",
     "sim:checks": "tsx tools/sim_checks.ts"
   },
   "dependencies": {

@@ -4,8 +4,11 @@ import { POWER_CHANNELS } from '../sim/power_system.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { MfdPanel } from './mfd.ts';
-import { LEFT_PAGES, RIGHT_PAGES } from './mfd_pages.ts';
+import { formatParams, LEFT_PAGES, RIGHT_PAGES } from './mfd_pages.ts';
 import { RadarCanvas } from './radar_canvas.ts';
+
+/** 訊息停留在畫面上的秒數 */
+const MESSAGE_VISIBLE_S = 7;
 
 /** 目前火力群組的一行描述：武器名稱、門數與彈藥 */
 export function describeFireGroup(ship: ShipSim, db: DataDB): string {
@@ -53,6 +56,9 @@ export class HudView {
   public readonly rightMfd: MfdPanel;
   private readonly radar: RadarCanvas;
 
+  private readonly messagesEl: HTMLElement;
+  private lastMessages = '';
+  private wasHailing = false;
   private prevProjectileCount = 0;
   private flashDecay = 0;
 
@@ -78,6 +84,8 @@ export class HudView {
       </div>
       <div class="offscreen-arrow hidden" id="hud-offscreen-arrow" aria-hidden="true">▲</div>
       <div class="lead-pip hidden" id="hud-lead-pip" aria-hidden="true"></div>
+
+      <div class="hud-messages" id="hud-messages" role="status"></div>
 
       <!-- Layer 3：底部中控台（左：電容與武器 / 中：3D 立體雷達 / 右：航行狀態） -->
       <div class="bottom-hud">
@@ -126,6 +134,7 @@ export class HudView {
     this.capText = this.root.querySelector('#hud-cap-text') as HTMLElement;
     this.speedText = this.root.querySelector('#hud-speed') as HTMLElement;
     this.weaponText = this.root.querySelector('#hud-weapon') as HTMLElement;
+    this.messagesEl = this.root.querySelector('#hud-messages') as HTMLElement;
     this.modeBadge = this.root.querySelector('#hud-mode') as HTMLElement;
     this.shieldBadge = this.root.querySelector('#hud-shield-badge') as HTMLElement;
     this.shieldText = this.root.querySelector('#hud-shield') as HTMLElement;
@@ -161,7 +170,7 @@ export class HudView {
         this.targetBoxEl.classList.remove('hidden');
         this.targetBoxEl.style.left = `${targetOverlay.xPct.toFixed(2)}%`;
         this.targetBoxEl.style.top = `${targetOverlay.yPct.toFixed(2)}%`;
-        this.targetBoxLabelEl.textContent = `${targetOverlay.targetId} · ${Math.round(targetOverlay.distanceM)}m`;
+        this.targetBoxLabelEl.textContent = `${world.db.text(targetOverlay.nameKey)} · ${Math.round(targetOverlay.distanceM)}m`;
         this.offscreenArrowEl.classList.add('hidden');
       } else {
         this.targetBoxEl.classList.add('hidden');
@@ -233,8 +242,25 @@ export class HudView {
     // 5. 繪製 3D 立體雷達
     this.radar.render(world);
 
-    // 6. 左右 MFD
+    // 6. 訊息列與左右 MFD；被勒索時自動切到通訊頁
+    this.updateMessages(world);
+    const hailing = world.getHailingPirate() !== null;
+    if (hailing !== this.wasHailing) this.rightMfd.show(hailing ? 'comms' : 'target');
+    this.wasHailing = hailing;
     this.leftMfd.update(world);
     this.rightMfd.update(world);
+  }
+
+  /** 畫面上方的短暫訊息：通訊、系統與警告 */
+  private updateMessages(world: WorldSim): void {
+    const html = world.events
+      .filter((e) => world.simTimeS - e.timeS < MESSAGE_VISIBLE_S)
+      .slice(0, 4)
+      .reverse()
+      .map((e) => `<div class="hud-msg ${e.kind}">${world.db.text(e.key, formatParams(e.params))}</div>`)
+      .join('');
+    if (html === this.lastMessages) return;
+    this.lastMessages = html;
+    this.messagesEl.innerHTML = html;
   }
 }

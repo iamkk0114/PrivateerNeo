@@ -11,6 +11,9 @@ const DATA_FILES = {
   targetPractice: 'target_practice.json',
   collision: 'collision.json',
   system: 'system.json',
+  commodities: 'commodities.json',
+  pirateBehavior: 'behaviors/pirate.json',
+  encounters: 'encounters.json',
   loadClasses: 'load_classes.json',
   strings: 'strings_zh_tw.json',
 } as const;
@@ -35,6 +38,9 @@ export async function loadGameData(
     target_practice: raw.targetPractice,
     collision: raw.collision,
     system: raw.system,
+    commodities: raw.commodities,
+    behaviors: { pirate: raw.pirateBehavior },
+    encounters: raw.encounters,
     load_classes: raw.loadClasses,
     strings: raw.strings,
   };

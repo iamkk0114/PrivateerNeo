@@ -13,7 +13,7 @@ export type CameraMode = 'cockpit' | 'chase';
 
 export interface TargetOverlayState {
   hasTarget: boolean;
-  targetId: string;
+  nameKey: string;
   distanceM: number;
   shieldRatio: number;
   inFront: boolean;
@@ -66,6 +66,7 @@ export class SpaceRenderer {
   // 靶船、投射物、爆炸視覺池
   private readonly targetVisuals = new Map<string, TargetVisualEntry>();
   private readonly projectileMeshes = new Map<number, THREE.Mesh>();
+  private readonly containerMeshes = new Map<number, THREE.Mesh>();
   private readonly explosionMeshes = new Map<number, THREE.Points>();
 
   // 共享幾何與材質（方便統一 dispose）
@@ -75,6 +76,8 @@ export class SpaceRenderer {
   private readonly laserMat: THREE.MeshBasicMaterial;
   private readonly cannonGeo: THREE.BoxGeometry;
   private readonly cannonMat: THREE.MeshBasicMaterial;
+  private readonly containerGeo: THREE.BoxGeometry;
+  private readonly containerMat: THREE.MeshStandardMaterial;
   private readonly targetHullGeo: THREE.BoxGeometry;
   private readonly targetHullMat: THREE.MeshStandardMaterial;
   private readonly targetAccentMat: THREE.MeshBasicMaterial;
@@ -138,6 +141,14 @@ export class SpaceRenderer {
     this.laserMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
     this.cannonGeo = new THREE.BoxGeometry(0.24, 0.24, 3.6);
     this.cannonMat = new THREE.MeshBasicMaterial({ color: 0xffc844 });
+    // 貨櫃實際約 1 m³，畫大一點並自發光，遠處才看得到
+    this.containerGeo = new THREE.BoxGeometry(3, 3, 5);
+    this.containerMat = new THREE.MeshStandardMaterial({
+      color: 0xc98a3a,
+      emissive: 0x7a4a10,
+      roughness: 0.6,
+      metalness: 0.4,
+    });
     // 靶船船身與機鼻以「半尺寸 = 1」建模，實際大小由 syncTargetSize 依受擊範圍縮放
     this.targetHullGeo = new THREE.BoxGeometry(2, 2, 2);
     this.targetHullMat = new THREE.MeshStandardMaterial({
@@ -150,6 +161,7 @@ export class SpaceRenderer {
     this.targetShieldGeo = new THREE.SphereGeometry(1, 24, 18);
 
     this.sharedGeometries.push(
+      this.containerGeo,
       this.laserGeo,
       this.cannonGeo,
       this.targetHullGeo,
@@ -157,6 +169,7 @@ export class SpaceRenderer {
       this.targetShieldGeo,
     );
     this.sharedMaterials.push(
+      this.containerMat,
       this.laserMat,
       this.cannonMat,
       this.targetHullMat,
@@ -494,6 +507,26 @@ export class SpaceRenderer {
       }
     }
 
+    // 7-1. 同步漂流貨櫃（緩慢自轉）
+    const activeContainers = new Set<number>();
+    for (const c of world.containers) {
+      activeContainers.add(c.id);
+      let mesh = this.containerMeshes.get(c.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.containerGeo, this.containerMat);
+        this.containerMeshes.set(c.id, mesh);
+        this.scene.add(mesh);
+      }
+      mesh.position.set(c.position.x - px, c.position.y - py, c.position.z - pz);
+      mesh.rotation.set(c.id + c.ageS * 0.3, c.id * 2 + c.ageS * 0.2, 0);
+    }
+    for (const [id, mesh] of this.containerMeshes) {
+      if (!activeContainers.has(id)) {
+        this.scene.remove(mesh);
+        this.containerMeshes.delete(id);
+      }
+    }
+
     // 8. 同步爆炸粒子
     const activeExpIds = new Set<number>();
     for (const exp of world.explosions) {
@@ -551,7 +584,7 @@ export class SpaceRenderer {
     if (!nearest) {
       return {
         hasTarget: false,
-        targetId: '',
+        nameKey: '',
         distanceM: 0,
         shieldRatio: 0,
         inFront: false,
@@ -616,7 +649,7 @@ export class SpaceRenderer {
 
     return {
       hasTarget: true,
-      targetId: t.id,
+      nameKey: world.db.getShip(t.shipId).name_key,
       distanceM: nearest.distanceM,
       shieldRatio: t.shieldMax > 0 ? t.shield / t.shieldMax : 0,
       inFront,

@@ -65,6 +65,7 @@ export interface WeaponConfig {
   shots_per_s: number;
   energy_per_shot_e: number;
   projectile_speed_mps: number;
+  projectile_radius_m: number;
   range_m: number;
   shield_pierce_ratio: number;
   shield_mult: number;
@@ -160,6 +161,77 @@ export interface CollisionConfig {
   restitution: number;
 }
 
+export interface CommodityConfig {
+  name_key: string;
+  mass_u: number;
+  base_price_cr: number;
+}
+
+export interface CommoditiesConfig {
+  container_volume_l: number;
+  items: Record<string, CommodityConfig>;
+}
+
+export interface BehaviorRule {
+  if?: string;
+  do?: string;
+  else?: string;
+  demand_cargo_ratio?: number;
+}
+
+export interface BehaviorTable {
+  role: string;
+  defaults: { aggression: number; cowardice_threshold: number; greed: number };
+  on_detect_player: BehaviorRule[];
+  on_cargo_jettisoned: BehaviorRule[];
+  on_hail_refused: BehaviorRule[];
+  on_attacked: BehaviorRule[];
+  on_ally_destroyed: BehaviorRule[];
+  on_low_hull: BehaviorRule[];
+  tuning: {
+    much_stronger_ratio: number;
+    hail_range_m: number;
+    hail_timeout_s: number;
+    shadow_distance_m: number;
+    loot_time_limit_s: number;
+    fire_range_m: number;
+    fire_cone_deg: number;
+    aim_error_deg: number;
+    aim_error_hold_s: number;
+    close_range_m: number;
+    break_off_distance_m: number;
+    /** 進入 close_range_m 後的接近速度；越小開火窗口越長 */
+    attack_closing_mps: number;
+    break_off_time_s: number;
+    reengage_distance_m: number;
+    afterburner_min_distance_m: number;
+    afterburner_start_ratio: number;
+    afterburner_stop_ratio: number;
+    give_up_distance_m: number;
+    give_up_s: number;
+    /** 逃跑時先全力拉開距離，這麼久之後才開始躍遷充能 */
+    flee_jump_delay_s: number;
+  };
+}
+
+export interface EncounterConfig {
+  first_delay_s: [number, number];
+  next_delay_s: [number, number];
+  spawn_distance_m: [number, number];
+  group_weights: Array<{ count: number; weight: number }>;
+  first_always_single: boolean;
+  pirate_cargo_containers: [number, number];
+  pirate_cargo_table: Array<{ commodity: string; weight: number }>;
+  wreck_drop_ratio: number;
+  disengage_distance_m: number;
+  disengage_hold_s: number;
+  container_pickup_radius_m: number;
+  container_lifetime_s: number;
+  jettison_speed_mps: number;
+  jettison_repick_delay_s: number;
+  signature: { normal: number; shield_off: number; afterburner: number; jump_charging: number };
+}
+
 export interface NavPointConfig {
   id: string;
   name_key: string;
@@ -185,7 +257,6 @@ export interface SystemConfig {
 
 /** 練習用靶船的生成與繞圈巡航數值 */
 export interface TargetPracticeConfig {
-  initial_spawn_distance_m: number;
   spawn_distance_m: number;
   orbit: {
     radius_m: number;
@@ -204,6 +275,9 @@ export interface GameDataBundle {
   target_practice: TargetPracticeConfig;
   collision: CollisionConfig;
   system: SystemConfig;
+  commodities: CommoditiesConfig;
+  behaviors: Record<string, BehaviorTable>;
+  encounters: EncounterConfig;
   load_classes: { classes: LoadClassConfig[] };
   strings: Record<string, string>;
 }

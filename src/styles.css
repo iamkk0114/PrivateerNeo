@@ -664,3 +664,63 @@ body,
 .supply-row.short .supply-bar > div {
   background: #ff9a3c;
 }
+
+.mfd-btn {
+  margin-top: 6px;
+  margin-right: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  color: #e4f3ff;
+  background: rgba(52, 120, 190, 0.4);
+  border: 1px solid rgba(90, 170, 240, 0.55);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mfd-btn.danger {
+  background: rgba(190, 64, 48, 0.4);
+  border-color: rgba(255, 120, 96, 0.6);
+}
+
+.hail-box {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  color: #ffd9a8;
+  background: rgba(255, 140, 40, 0.14);
+  border-radius: 4px;
+}
+
+.comm-line {
+  padding: 3px 0;
+  color: #c6def2;
+  line-height: 1.4;
+}
+
+/* 畫面上方短訊息 */
+.hud-messages {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-msg {
+  padding: 4px 14px;
+  font-size: 13px;
+  color: #cfe8fb;
+  background: rgba(6, 13, 23, 0.72);
+  border-radius: 4px;
+}
+
+.hud-msg.comm {
+  color: #ffd9a8;
+}
+
+.hud-msg.alert {
+  color: #ffffff;
+  background: rgba(190, 52, 36, 0.75);
+}

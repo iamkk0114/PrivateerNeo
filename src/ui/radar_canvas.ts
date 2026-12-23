@@ -76,8 +76,15 @@ export class RadarCanvas {
     ctx.closePath();
     ctx.fill();
 
-    // 5. 繪製雷達範圍內的所有靶船
+    // 5. 漂流貨櫃（黃色小點）與雷達範圍內的船
     const p = world.player;
+    ctx.fillStyle = '#ffd36a';
+    for (const c of world.containers) {
+      const local = inverseRotateVec3ByQuat(subVec3(c.position, p.position), p.rotation);
+      if (Math.hypot(local.x, local.y, local.z) > radarRangeM) continue;
+      ctx.fillRect(cx + (local.x / radarRangeM) * rx - 1, cy + (local.z / radarRangeM) * ry - 1, 2, 2);
+    }
+
     const nearest = world.getNearestTarget();
     const nearestId = nearest?.ship.id ?? '';
 

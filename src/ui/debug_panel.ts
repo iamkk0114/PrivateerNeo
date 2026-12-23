@@ -5,6 +5,7 @@ export interface DebugPanelCallbacks {
   onSpawnTarget: () => void;
   onToggleOrbit: () => void;
   onToggleCamera: () => void;
+  onSpawnPirate: () => void;
   onOpenControls: () => void;
 }
 
@@ -20,10 +21,11 @@ export class DebugPanel {
     container.innerHTML = `
       <div class="debug-panel">
         <div class="debug-header">
-          <strong>DEBUG / STAGE 0 (Web)</strong>
+          <strong>除錯面板</strong>
           <div class="debug-btns">
             <button id="dbg-reload" title="熱重載 data/*.json (R)">重載 JSON (R)</button>
             <button id="dbg-spawn" title="在前方生成靶船 (T)">生成靶船 (T)</button>
+            <button id="dbg-pirate" title="在附近生成一艘海盜 (I)">生成海盜 (I)</button>
             <button id="dbg-orbit" title="切換靶船靜止/繞圈 (O)">巡航開關 (O)</button>
             <button id="dbg-camera" title="切換駕駛艙／後方視角 (V)">視角 (V)</button>
             <button id="dbg-controls" title="自訂鍵盤與手把對應 (Esc)">按鍵／手把 (Esc)</button>
@@ -41,6 +43,7 @@ export class DebugPanel {
 
     container.querySelector('#dbg-reload')?.addEventListener('click', callbacks.onReloadData);
     container.querySelector('#dbg-spawn')?.addEventListener('click', callbacks.onSpawnTarget);
+    container.querySelector('#dbg-pirate')?.addEventListener('click', callbacks.onSpawnPirate);
     container.querySelector('#dbg-orbit')?.addEventListener('click', callbacks.onToggleOrbit);
     container.querySelector('#dbg-camera')?.addEventListener('click', callbacks.onToggleCamera);
     container.querySelector('#dbg-controls')?.addEventListener('click', callbacks.onOpenControls);

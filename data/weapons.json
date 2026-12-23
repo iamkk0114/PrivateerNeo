@@ -1,5 +1,5 @@
 {
-  "_comment": "武器數值。來源：GDD 第四章 1-1 節、附錄 A-1、A-5、A-8、A-9。shield_pierce_ratio = 直接穿透護盾打裝甲的比例；shield_mult / armor_mult = 對護盾／裝甲的傷害倍率。",
+  "_comment": "武器數值。來源：GDD 第四章 1-1 節、附錄 A-1、A-5、A-8、A-9。shield_pierce_ratio = 直接穿透護盾打裝甲的比例；shield_mult / armor_mult = 對護盾／裝甲的傷害倍率。projectile_radius_m = 投射物粗細，命中判定時把船體往外放大這麼多；GDD 沒寫，暫定，調大會比較好打中。",
   "laser_t1": {
     "name_key": "WEAPON_LASER_T1",
     "type": "energy",
@@ -7,6 +7,7 @@
     "shots_per_s": 4.0,
     "energy_per_shot_e": 7,
     "projectile_speed_mps": 1500.0,
+    "projectile_radius_m": 1.5,
     "range_m": 1200.0,
     "shield_pierce_ratio": 0.0,
     "shield_mult": 1.5,
@@ -22,6 +23,7 @@
     "shots_per_s": 5.0,
     "energy_per_shot_e": 1,
     "projectile_speed_mps": 1000.0,
+    "projectile_radius_m": 1.5,
     "range_m": 1500.0,
     "shield_pierce_ratio": 0.8,
     "shield_mult": 1.0,

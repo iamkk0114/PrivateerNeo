@@ -3,8 +3,10 @@
  * 任何一項不符就丟出例外並以非零狀態結束。
  */
 import assert from 'node:assert/strict';
+import { addCargo, countContainers } from '../src/sim/cargo.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
+import type { PirateAi } from '../src/sim/pirate_ai.ts';
 import { createShipInstance, getLoadRatio } from '../src/sim/ship_instance.ts';
 import { ShipSim } from '../src/sim/ship_sim.ts';
 import { IDLE_INPUT } from '../src/sim/types.ts';
@@ -110,7 +112,7 @@ check('小船撞大船時小船傷得重', () => {
   const world = new WorldSim(db, 1);
   world.targetOrbitEnabled = false;
   world.asteroids = [];
-  const pirate = world.targets[0];
+  const pirate = world.spawnTargetAhead(40);
   pirate.position = { x: 0, y: 0, z: -40 };
   const p = world.player;
   p.throttle = 0.5;
@@ -120,6 +122,63 @@ check('小船撞大船時小船傷得重', () => {
   const lost = (s: ShipSim): number =>
     s.shieldMax - s.shield + s.armorMax.front - s.armor.front;
   assert.ok(lost(pirate) > lost(p) && lost(p) > 0, `海盜 ${lost(pirate)} vs 貨船 ${lost(p)}`);
+});
+
+console.log('[海盜]');
+
+function pirateWorld(foodCount: number): { world: WorldSim; ai: PirateAi } {
+  const ship = createShipInstance(db, 'hauler_starter');
+  addCargo(db, ship, 'food', foodCount);
+  const world = new WorldSim(db, 7, ship);
+  world.asteroids = [];
+  world.spawnPirates(1);
+  return { world, ai: [...world.pirates.values()][0] };
+}
+
+function runUntil(world: WorldSim, limitS: number, done: () => boolean): void {
+  for (let t = 0; t < limitS && !done(); t += DT) world.step(DT, IDLE_INPUT);
+  assert.ok(done(), `${limitS} 秒內沒有發生預期的狀態`);
+}
+
+check('有貨：先勒索 30%；交貨後海盜撿走並離開，沒有開火', () => {
+  const { world, ai } = pirateWorld(10);
+  runUntil(world, 60, () => ai.state === 'hail');
+  assert.equal(ai.demandCr, 42000);
+  world.complyWithHail();
+  assert.equal(ai.state, 'loot');
+  assert.equal(countContainers(world.player.instance), 7);
+  runUntil(world, 90, () => world.pirates.size === 0);
+  assert.equal(world.player.shield, world.player.shieldMax);
+  assert.equal(world.containers.length, 0, '貨櫃應被撿走');
+});
+check('丟不夠：警告並繼續等；逾時就攻擊', () => {
+  const { world, ai } = pirateWorld(10);
+  runUntil(world, 60, () => ai.state === 'hail');
+  world.jettisonOne();
+  assert.equal(ai.state, 'hail');
+  runUntil(world, 25, () => ai.state === 'attack');
+});
+check('沒貨：直接攻擊', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+});
+check('護盾歸零且分區裝甲低於 30%：逃跑，之後躍遷離開', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+  ai.ship.shield = 0;
+  ai.ship.armor.front = 40;
+  runUntil(world, 1, () => ai.state === 'flee');
+  runUntil(world, 60, () => world.pirates.size === 0);
+});
+check('同伴被擊毀：剩下的海盜逃跑', () => {
+  const world = new WorldSim(db, 7);
+  world.asteroids = [];
+  world.spawnPirates(2);
+  const [a, b] = [...world.pirates.values()];
+  a.ship.shield = 0;
+  a.ship.receiveCollision(9999, 0, 'front');
+  world.reportDestroyed(a.ship);
+  assert.equal(b.state, 'flee');
 });
 
 console.log(`\n全部通過：${passed} 項`);

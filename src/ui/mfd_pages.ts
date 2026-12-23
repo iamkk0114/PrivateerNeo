@@ -1,3 +1,4 @@
+import { cargoValueCr, getFreeContainers, totalCargo } from '../sim/cargo.ts';
 import { POWER_CHANNELS } from '../sim/power_system.ts';
 import { getLoadRatio } from '../sim/ship_instance.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
@@ -98,10 +99,54 @@ function targetPage(world: WorldSim): string {
     </div>`;
 }
 
+function cargoPage(world: WorldSim): string {
+  const { instance } = world.player;
+  const db = world.db;
+  const rows = Object.entries(totalCargo(instance))
+    .map(([id, n]) => row(db.text(db.getCommodity(id).name_key), `${n} 櫃`))
+    .join('');
+  return `
+    ${rows || '<div class="hud-muted">貨艙是空的</div>'}
+    ${row('剩餘空間', `${getFreeContainers(db, instance)} 櫃`, 'dim')}
+    ${row('估計總值', `${cargoValueCr(db, instance).toLocaleString()} Cr`, 'dim')}
+    <button class="mfd-btn" data-command="jettison">拋棄一櫃 (B)</button>`;
+}
+
+function commsPage(world: WorldSim): string {
+  const db = world.db;
+  const ai = world.getHailingPirate();
+  const hail = ai
+    ? `<div class="hail-box">
+        <div>勒索：${ai.demandCr.toLocaleString()} Cr 的貨，剩 ${Math.ceil(ai.hailLeftS)} 秒</div>
+        <button class="mfd-btn" data-command="comply">交貨 (Y)</button>
+        <button class="mfd-btn danger" data-command="refuse">拒絕 (U)</button>
+      </div>`
+    : '';
+  const log = world.events
+    .filter((e) => e.kind === 'comm')
+    .slice(0, 4)
+    .map((e) => `<div class="comm-line">「${db.text(e.key, formatParams(e.params))}」</div>`)
+    .join('');
+  return hail + (log || (hail ? '' : '<div class="hud-muted">沒有通訊</div>'));
+}
+
+/** 數字加上千分位，方便閱讀金額 */
+export function formatParams(
+  params: Record<string, string | number>,
+): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(params).map(([k, v]) => [k, typeof v === 'number' ? v.toLocaleString() : v]),
+  );
+}
+
 export const LEFT_PAGES: MfdPage[] = [
   { id: 'ship', title: '船艦', render: shipPage },
   { id: 'energy', title: '能量', render: energyPage },
   { id: 'weapons', title: '武器', render: weaponsPage },
+  { id: 'cargo', title: '貨艙', render: cargoPage },
 ];
 
-export const RIGHT_PAGES: MfdPage[] = [{ id: 'target', title: '目標', render: targetPage }];
+export const RIGHT_PAGES: MfdPage[] = [
+  { id: 'target', title: '目標', render: targetPage },
+  { id: 'comms', title: '通訊', render: commsPage },
+];

@@ -11,6 +11,8 @@ export interface CompartmentInstance {
   equipment: string[];
   slots: WeaponSlot[];
   armor: number;
+  /** 商品 id → 櫃數 */
+  cargo: Record<string, number>;
 }
 
 /**
@@ -34,7 +36,7 @@ export function createShipInstance(db: DataDB, shipId: string): ShipInstance {
     for (let i = 0; i < comp.hardpoints; i++) {
       slots.push(createWeaponSlot(db, comp.weapons[i] ?? null));
     }
-    compartments[comp.id] = { equipment: [...comp.equipment], slots, armor: comp.armor };
+    compartments[comp.id] = { equipment: [...comp.equipment], slots, armor: comp.armor, cargo: {} };
   }
   return { shipId, compartments };
 }
@@ -66,12 +68,13 @@ function compartmentMassU(db: DataDB, cfg: CompartmentConfig, comp: CompartmentI
   const armorMat = db.getEquipmentTable().armor_materials[cfg.armor_material];
   return (
     comp.equipment.reduce((sum, id) => sum + db.getEquipment(id).mass_u, 0) +
+    Object.entries(comp.cargo).reduce((sum, [id, n]) => sum + db.getCommodity(id).mass_u * n, 0) +
     comp.slots.reduce((sum, slot) => sum + weaponMassU(db, slot), 0) +
     cfg.armor * (armorMat?.mass_u_per_point ?? 0)
   );
 }
 
-/** 船體以外的總重量（設備、武器與剩餘彈藥、裝甲），單位 mass_u（1 = 100 g） */
+/** 船體以外的總重量（設備、武器與剩餘彈藥、裝甲、貨物），單位 mass_u（1 = 100 g） */
 export function getPayloadMassU(db: DataDB, ship: ShipInstance): number {
   return db
     .getShip(ship.shipId)

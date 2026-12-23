@@ -1,6 +1,9 @@
 import type {
+  BehaviorTable,
   CollisionConfig,
+  CommodityConfig,
   EffectsConfig,
+  EncounterConfig,
   EquipmentItemConfig,
   EquipmentTable,
   GameDataBundle,
@@ -85,6 +88,30 @@ export class DataDB {
 
   getSystem(): SystemConfig {
     return this.bundle.system;
+  }
+
+  getCommodity(id: string): CommodityConfig {
+    const item = this.bundle.commodities.items[id];
+    if (!item) throw new Error(`DataDB: 找不到商品資料 "${id}"`);
+    return item;
+  }
+
+  getCommodityIds(): string[] {
+    return Object.keys(this.bundle.commodities.items);
+  }
+
+  getContainerVolumeL(): number {
+    return this.bundle.commodities.container_volume_l;
+  }
+
+  getBehavior(role: string): BehaviorTable {
+    const table = this.bundle.behaviors[role];
+    if (!table) throw new Error(`DataDB: 找不到行為表 "${role}"`);
+    return table;
+  }
+
+  getEncounters(): EncounterConfig {
+    return this.bundle.encounters;
   }
 
   getLoadClasses(): LoadClassConfig[] {
