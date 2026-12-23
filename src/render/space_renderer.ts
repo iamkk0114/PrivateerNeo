@@ -126,7 +126,7 @@ export class SpaceRenderer {
     const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.4);
     sunLight.position.set(1, 0.7, 0.4).normalize();
     this.scene.add(sunLight);
-    this.scene.add(new THREE.AmbientLight(0x2d4366, 0.45));
+    this.scene.add(new THREE.AmbientLight(0x4a6690, 1.3));
 
     // 後處理泛光（Glow）
     this.composer = new EffectComposer(this.renderer);
@@ -422,6 +422,8 @@ export class SpaceRenderer {
 
     // 3. 依目前視角設定攝影機位置
     const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.playerRoot.quaternion);
+    // 駕駛艙視角不畫自己的船身，否則機頭被陽光照亮時會變成一大片白
+    this.playerHullMesh.visible = this.cameraMode !== 'cockpit';
     if (this.cameraMode === 'cockpit') {
       const camOffset = new THREE.Vector3(0, 2.35, -1.8).applyQuaternion(
         this.playerRoot.quaternion,

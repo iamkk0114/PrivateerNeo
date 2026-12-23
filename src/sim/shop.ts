@@ -5,10 +5,11 @@ import { getCompartment, type ShipInstance } from './ship_instance.ts';
 /** 太空站的付費服務。所有函式直接修改 GameState，錢不夠或條件不符時回傳 false 且不做任何事。 */
 
 export function canAfford(state: GameState, costCr: number): boolean {
-  return state.moneyCr >= costCr;
+  // 退款（負數）永遠允許，欠債時也能賣設備還錢
+  return costCr <= 0 || state.moneyCr >= costCr;
 }
 
-function pay(state: GameState, costCr: number): boolean {
+export function pay(state: GameState, costCr: number): boolean {
   if (!canAfford(state, costCr)) return false;
   state.moneyCr -= costCr;
   return true;

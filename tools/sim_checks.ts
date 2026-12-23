@@ -3,11 +3,13 @@
  * 任何一項不符就丟出例外並以非零狀態結束。
  */
 import assert from 'node:assert/strict';
-import { addCargo, countContainers } from '../src/sim/cargo.ts';
+import { addCargo, countContainers, getFreeContainers, getFreeVolumeL } from '../src/sim/cargo.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
 import { GameSession } from '../src/sim/game_session.ts';
 import { addVec3, lengthVec3, quatLookDirection, subVec3 } from '../src/sim/math.ts';
+import { advanceMarket, buyCommodity, getBuyPriceCr, getMaxBuy, getSellPriceCr, sellAll } from '../src/sim/market.ts';
+import { applyOutfit, getPowerBudget, quoteOutfit, type OutfitChange } from '../src/sim/outfit.ts';
 import type { PirateAi } from '../src/sim/pirate_ai.ts';
 import { createShipInstance, getLoadRatio } from '../src/sim/ship_instance.ts';
 import { getRepairCostCr } from '../src/sim/shop.ts';
@@ -319,6 +321,64 @@ check('被擊毀後可回到上次起飛前的狀態', () => {
   assert.equal(session.mode, 'docked');
   assert.equal(session.state.moneyCr, 150000);
   assert.equal(session.state.ship.compartments.front?.armor, 300);
+});
+
+console.log('[買賣與改裝]');
+check('行情維持在 ±15% 內，同一站立刻買賣必虧', () => {
+  const { state } = new GameSession(db, 7);
+  for (let i = 0; i < 400; i++) {
+    advanceMarket(db, state.market, 0.5);
+    for (const id of db.getCommodityIds()) {
+      assert.ok(Math.abs(state.market.ratios[id] - 1) <= 0.15 + 1e-9, id);
+      assert.ok(getSellPriceCr(db, state, id) < getBuyPriceCr(db, state, id), id);
+    }
+  }
+});
+check('開局資金約可買 10 櫃食品；錢不夠或空間不足時不成交', () => {
+  const { state } = new GameSession(db, 7);
+  const n = getMaxBuy(db, state, 'food');
+  assert.ok(n >= 8 && n <= 12, `得到 ${n} 櫃`);
+  assert.equal(buyCommodity(db, state, 'food', n + 1), false);
+  assert.equal(buyCommodity(db, state, 'food', n), true);
+  assert.equal(countContainers(state.ship), n);
+  assert.ok(state.moneyCr >= 0);
+  state.moneyCr = 1e9;
+  assert.equal(buyCommodity(db, state, 'food', getFreeContainers(db, state.ship) + 1), false);
+  sellAll(db, state);
+  assert.equal(countContainers(state.ship), 0);
+});
+const swap = (slot: number, weaponId: string | null): OutfitChange => ({ kind: 'weapon', compartment: 'front', slot, weaponId });
+const AFTERBURNER: OutfitChange = { kind: 'equipment', compartment: 'aft', equipmentId: 'afterburner', install: true };
+check('換兩門機砲後前艙剩約 2 櫃（GDD 附錄 A），舊雷射折抵六成', () => {
+  const { state } = new GameSession(db, 7);
+  assert.equal(applyOutfit(db, state, swap(0, 'autocannon_small')), false, '15 萬買不起');
+  state.moneyCr = 2_000_000;
+  assert.equal(quoteOutfit(db, state, swap(0, 'autocannon_small')).costCr, 990000 - 360000);
+  assert.ok(applyOutfit(db, state, swap(0, 'autocannon_small')) && applyOutfit(db, state, swap(1, 'autocannon_small')));
+  assert.equal(getFreeVolumeL(db, state.ship, 'front'), 5000 - 2570);
+  assert.equal(state.ship.compartments.front?.slots[0].ammo, 240);
+});
+check('貨物塞滿時裝不下後燃器，賣掉貨後可以裝', () => {
+  const { state } = new GameSession(db, 7);
+  state.moneyCr = 1e9;
+  buyCommodity(db, state, 'food', getFreeContainers(db, state.ship));
+  assert.equal(quoteOutfit(db, state, AFTERBURNER).problem, 'no_space');
+  sellAll(db, state);
+  assert.ok(applyOutfit(db, state, AFTERBURNER));
+  assert.equal(new ShipSim(db, 'p', 'hauler_starter', true, state.ship).hasAfterburner, true);
+});
+check('改裝廠電力試算符合 GDD 附錄 A-5', () => {
+  const { state } = new GameSession(db, 7);
+  state.moneyCr = 1e9;
+  near(getPowerBudget(db, state.ship).firingNetE, 100 - 10 - 5 - 56, 0.01, '雷射連射');
+  applyOutfit(db, state, AFTERBURNER);
+  near(getPowerBudget(db, state.ship).afterburnerNetE ?? 0, -60, 0.01, '後燃器');
+});
+check('欠債時仍可賣設備還錢', () => {
+  const { state } = new GameSession(db, 7);
+  state.moneyCr = -400000;
+  assert.ok(applyOutfit(db, state, swap(0, null)));
+  assert.equal(state.moneyCr, -40000);
 });
 
 console.log(`\n全部通過：${passed} 項`);

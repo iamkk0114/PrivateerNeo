@@ -1,0 +1,14 @@
+{
+  "_comment": "太空站的買賣規則。GDD 第七章第 2 節的淡旺季、庫存、賣壓與傳聞屬後續階段；垂直切片先用單純的價格漂移。數值皆暫定。",
+  "step_days": 0.5,
+  "_step_note": "遊戲日曆每過這麼多天，價格走一步",
+  "step_change_ratio": 0.06,
+  "mean_revert_ratio": 0.2,
+  "max_drift_ratio": 0.15,
+  "spread_ratio": 0.04,
+  "_spread_note": "買價與賣價的總價差，避免原地買賣套利",
+  "outfit_trade_in_ratio": 0.6,
+  "_trade_in_note": "拆下的設備以新品價的這個比例折抵（比照 GDD 二手船 60%）",
+  "outfit_weapons": ["laser_t1", "autocannon_small"],
+  "outfit_equipment": [{ "id": "afterburner", "compartment": "aft" }]
+}

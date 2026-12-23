@@ -3,6 +3,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { DataDB } from '../../sim/data_db.ts';
 import type { GameSession } from '../../sim/game_session.ts';
 import { HangarScreen } from './hangar_screen.tsx';
+import { MarketScreen } from './market_screen.tsx';
+import { OutfitScreen } from './outfit_screen.tsx';
 
 export interface StationScreenProps {
   db: DataDB;
@@ -11,9 +13,13 @@ export interface StationScreenProps {
   refresh: () => void;
 }
 
-type ScreenId = 'hangar';
+type ScreenId = 'hangar' | 'market' | 'outfit';
 
-const SCREENS: Array<{ id: ScreenId; title: string }> = [{ id: 'hangar', title: '停機坪' }];
+const SCREENS: Array<{ id: ScreenId; title: string }> = [
+  { id: 'hangar', title: '停機坪' },
+  { id: 'market', title: '商品交易所' },
+  { id: 'outfit', title: '改裝廠' },
+];
 
 export function formatCr(n: number): string {
   return `${Math.round(n).toLocaleString()} Cr`;
@@ -48,6 +54,8 @@ function StationApp({ db, session, onLaunch }: { db: DataDB; session: GameSessio
       </header>
       <main className="station-body">
         {screen === 'hangar' && <HangarScreen db={db} session={session} refresh={refresh} />}
+        {screen === 'market' && <MarketScreen db={db} session={session} refresh={refresh} />}
+        {screen === 'outfit' && <OutfitScreen db={db} session={session} refresh={refresh} />}
       </main>
     </div>
   );

@@ -41,7 +41,7 @@ async function bootstrap(): Promise<void> {
   const debugLayer = requireElement('debug-layer');
 
   const db = new DataDB(await fetchGameDataBundle());
-  const session = new GameSession(db);
+  const session = new GameSession(db, Date.now());
   const input = new InputManager();
   const hud = new HudView(hudLayer, (command) => runCommand(command));
   const stationView = new StationView(requireElement('station-layer'));

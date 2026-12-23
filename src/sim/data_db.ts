@@ -8,6 +8,7 @@ import type {
   EquipmentTable,
   GameDataBundle,
   LoadClassConfig,
+  MarketConfig,
   PowerConfig,
   ShipConfig,
   StartConfig,
@@ -122,6 +123,10 @@ export class DataDB {
 
   getStart(): StartConfig {
     return this.bundle.start;
+  }
+
+  getMarket(): MarketConfig {
+    return this.bundle.market;
   }
 
   getLoadClasses(): LoadClassConfig[] {

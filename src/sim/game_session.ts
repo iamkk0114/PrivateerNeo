@@ -1,5 +1,6 @@
 import { addCargo } from './cargo.ts';
 import type { DataDB } from './data_db.ts';
+import { advanceMarket, createMarket, type MarketState } from './market.ts';
 import { createShipInstance, type ShipInstance } from './ship_instance.ts';
 import type { PilotState } from './station_control.ts';
 import type { ShipControlInput } from './types.ts';
@@ -10,6 +11,7 @@ export interface GameState extends PilotState {
   ship: ShipInstance;
   days: number;
   landings: number;
+  market: MarketState;
 }
 
 export type GameMode = 'docked' | 'flight' | 'dead';
@@ -17,11 +19,19 @@ export type GameMode = 'docked' | 'flight' | 'dead';
 /** 被擊毀後先看完爆炸，再顯示結束畫面 */
 const DEATH_DELAY_S = 2.5;
 
-export function createNewGame(db: DataDB): GameState {
+export function createNewGame(db: DataDB, seed: number): GameState {
   const start = db.getStart();
   const ship = createShipInstance(db, start.ship_id);
   for (const [id, n] of Object.entries(start.cargo)) addCargo(db, ship, id, n);
-  return { ship, moneyCr: start.money_cr, tags: [], ramViolations: 0, days: 0, landings: 0 };
+  return {
+    ship,
+    moneyCr: start.money_cr,
+    tags: [],
+    ramViolations: 0,
+    days: 0,
+    landings: 0,
+    market: createMarket(db, seed),
+  };
 }
 
 /** GameSession：在「停在太空站」與「太空飛行」之間切換，並持有整份遊戲進度 */
@@ -40,7 +50,7 @@ export class GameSession {
   constructor(db: DataDB, seed = 42) {
     this.db = db;
     this.seed = seed;
-    this.state = createNewGame(db);
+    this.state = createNewGame(db, seed);
     this.snapshot = structuredClone(this.state);
   }
 
@@ -68,7 +78,9 @@ export class GameSession {
   private land(world: WorldSim): void {
     const cfg = this.db.getStation();
     world.player.syncInstanceArmor();
-    this.state.days += cfg.days_per_landing + world.battleCount * cfg.days_per_battle;
+    const elapsed = cfg.days_per_landing + world.battleCount * cfg.days_per_battle;
+    this.state.days += elapsed;
+    advanceMarket(this.db, this.state.market, elapsed);
     this.state.landings++;
     world.dispose();
     this.world = null;
@@ -81,7 +93,7 @@ export class GameSession {
   }
 
   restartNewGame(): void {
-    this.reset(createNewGame(this.db));
+    this.reset(createNewGame(this.db, this.seed));
   }
 
   private reset(state: GameState): void {

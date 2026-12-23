@@ -16,6 +16,7 @@ const DATA_FILES = {
   encounters: 'encounters.json',
   station: 'station.json',
   start: 'start.json',
+  market: 'market.json',
   loadClasses: 'load_classes.json',
   strings: 'strings_zh_tw.json',
 } as const;
@@ -45,6 +46,7 @@ export async function loadGameData(
     encounters: raw.encounters,
     station: raw.station,
     start: raw.start,
+    market: raw.market,
     load_classes: raw.loadClasses,
     strings: raw.strings,
   };

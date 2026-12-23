@@ -288,6 +288,17 @@ export interface StartConfig {
   cargo: Record<string, number>;
 }
 
+export interface MarketConfig {
+  step_days: number;
+  step_change_ratio: number;
+  mean_revert_ratio: number;
+  max_drift_ratio: number;
+  spread_ratio: number;
+  outfit_trade_in_ratio: number;
+  outfit_weapons: string[];
+  outfit_equipment: Array<{ id: string; compartment: CompartmentId }>;
+}
+
 /** 練習用靶船的生成與繞圈巡航數值 */
 export interface TargetPracticeConfig {
   spawn_distance_m: number;
@@ -313,6 +324,7 @@ export interface GameDataBundle {
   encounters: EncounterConfig;
   station: StationConfig;
   start: StartConfig;
+  market: MarketConfig;
   load_classes: { classes: LoadClassConfig[] };
   strings: Record<string, string>;
 }
