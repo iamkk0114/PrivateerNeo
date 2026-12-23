@@ -73,7 +73,8 @@ PrivateerNeo/
 │   ├── weapons.json             小型雷射 T1、小型機砲
 │   ├── equipment.json           雷達、火控、反應爐、推進器、護盾、後燃器、裝甲材質
 │   ├── power.json               電力規則與優先模式定義
-│   └── effects.json             太空微塵與遠處參考方塊參數
+│   ├── effects.json             太空微塵與遠處參考方塊參數
+│   └── target_practice.json     靶船生成距離與繞圈巡航參數
 ├── docs/
 │   ├── Privateer_Neo_GDD_v1.10.md  完整遊戲設計規格書
 │   ├── web_architecture.md         GDD 對應 Web 實作對照表

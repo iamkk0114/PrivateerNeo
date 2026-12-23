@@ -6,6 +6,8 @@
   "rated_load_u": 280000,
   "capacitor_e": 500,
   "shield_max": 200,
+  "_hit_half_extents_note": "受擊範圍的半尺寸（公尺）：x 左右、y 上下、z 前後，全長是兩倍",
+  "hit_half_extents_m": { "x": 3.0, "y": 1.5, "z": 5.0 },
   "flight": {
     "max_speed_mps": 320.0,
     "accel_mps2": 60.0,

@@ -62,7 +62,7 @@ export class ShipSim {
   public rotation: Quat = quatIdentity();
 
   /** 船體半尺寸（公尺），用於 OBB 分區受擊判定與視覺尺寸對齊 */
-  public readonly halfExtents: Vec3;
+  public halfExtents: Vec3 = vec3(0, 0, 0);
 
   public throttle = 0;
   public speedMps = 0;
@@ -120,7 +120,6 @@ export class ShipSim {
     this.id = id;
     this.shipId = shipId;
     this.isPlayer = isPlayer;
-    this.halfExtents = shipId === 'pirate_basic' ? vec3(3.0, 1.5, 5.0) : vec3(4.0, 2.0, 7.0);
     this.power = new PowerSystem(db, shipId);
 
     this.applyData(true);
@@ -150,6 +149,7 @@ export class ShipSim {
     const shieldGen = this.db.getEquipment('shield_generator_small');
 
     this.flight = { ...ship.flight };
+    this.halfExtents = { ...ship.hit_half_extents_m };
     this.assistRecoverEnergyEPerMps = powerCfg.assist_recover_energy_e_per_mps;
     this.abMaxSpeedMult = ab.max_speed_mult ?? 1.8;
     this.abAccelMult = ab.accel_mult ?? 2.0;
