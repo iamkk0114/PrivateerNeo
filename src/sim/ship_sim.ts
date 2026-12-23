@@ -22,6 +22,7 @@ import { PowerSystem } from './power_system.ts';
 import {
   createShipInstance,
   getLoadClass,
+  getTotalMassU,
   hasEquipment,
   listEquipment,
   type ShipInstance,
@@ -127,6 +128,7 @@ export class ShipSim {
   public jumpReadyLeftS = 0;
 
   public loadClass!: LoadClassConfig;
+  public totalMassU = 0;
   public hasAfterburner = false;
 
   // 內部飛行參數（快取自 DataDB，熱重載時刷新）
@@ -223,6 +225,7 @@ export class ShipSim {
   /** 重量改變（彈藥、貨物）後重算負載等級 */
   refreshLoad(): void {
     this.loadClass = getLoadClass(this.db, this.instance);
+    this.totalMassU = getTotalMassU(this.db, this.instance);
   }
 
   /** 把飛行中的裝甲寫回可序列化的 instance（進站時呼叫） */
@@ -537,6 +540,25 @@ export class ShipSim {
       });
     }
     return fired;
+  }
+
+  /** 外力（碰撞）造成的速度改變；同步飛行輔助的前進速度，避免下一步又被拉回原速 */
+  applyVelocityChange(delta: Vec3): void {
+    this.velocity = addVec3(this.velocity, delta);
+    this.speedMps = Math.max(dotVec3(this.velocity, getForward(this.rotation)), 0);
+  }
+
+  /** 碰撞傷害：護盾吸收 shieldRatio，其餘（含護盾不夠吸收的部分）打在接觸分區裝甲 */
+  receiveCollision(damage: number, shieldRatio: number, compartment: CompartmentId): HitFeedback {
+    if (!this.alive) return { compartment, shieldDamage: 0, armorDamage: 0, destroyed: false };
+    this.timeSinceLastHitS = 0;
+    this.lastHitCompartment = compartment;
+    const shieldDamage = Math.min(damage * shieldRatio, this.shield);
+    const armorDamage = Math.min(damage - shieldDamage, this.armor[compartment]);
+    this.shield -= shieldDamage;
+    this.armor[compartment] -= armorDamage;
+    if (this.armor[compartment] <= 0) this.alive = false;
+    return { compartment, shieldDamage, armorDamage, destroyed: !this.alive };
   }
 
   /** 套用來自某把武器的命中傷害（任一分區裝甲歸零即判定擊毀，對齊 stage0_plan 3-4） */

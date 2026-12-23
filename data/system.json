@@ -1,0 +1,29 @@
+{
+  "_comment": "垂直切片用的單一星系。座標單位公尺，太空站在原點。GDD 只規定 1 個星系、1 座太空站，導航點位置與小行星分布為暫定。",
+  "nav_points": [
+    { "id": "station", "name_key": "NAV_STATION", "position_m": { "x": 0, "y": 0, "z": 0 }, "arrival_distance_m": 2000 },
+    { "id": "drift_field", "name_key": "NAV_DRIFT_FIELD", "position_m": { "x": 0, "y": 600, "z": -12000 }, "arrival_distance_m": 600 },
+    { "id": "relay_buoy", "name_key": "NAV_RELAY_BUOY", "position_m": { "x": 10500, "y": -400, "z": -5500 }, "arrival_distance_m": 600 }
+  ],
+  "asteroid_fields": [
+    {
+      "_comment": "漂流貨櫃區外圍的小行星。seed 固定，每次位置一樣。clear_radius_m 內不生成，避免壓在導航點上。",
+      "seed": 12345,
+      "count": 150,
+      "center_m": { "x": 0, "y": 600, "z": -12000 },
+      "extent_m": 3000,
+      "clear_radius_m": 350,
+      "radius_min_m": 5,
+      "radius_max_m": 45
+    },
+    {
+      "seed": 777,
+      "count": 50,
+      "center_m": { "x": 10500, "y": -400, "z": -5500 },
+      "extent_m": 2200,
+      "clear_radius_m": 350,
+      "radius_min_m": 5,
+      "radius_max_m": 30
+    }
+  ]
+}

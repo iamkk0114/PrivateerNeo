@@ -263,16 +263,13 @@ export function segmentHitShipOBB(
   const localHit = addVec3(p0, scaleVec3(d, tMin));
   const worldHit = addVec3(shipPos, rotateVec3ByQuat(localHit, shipRot));
 
-  // 依局部命中點的歸一化座標決定命中的四個分區（船頭是 -Z、左舷 -X、右舷 +X、後艙 +Z）
-  const nx = localHit.x / Math.max(halfExtents.x, 1e-4);
-  const nz = localHit.z / Math.max(halfExtents.z, 1e-4);
+  return { t: tMin, point: worldHit, compartment: classifyCompartment(localHit, halfExtents) };
+}
 
-  let compartment: CompartmentId;
-  if (Math.abs(nz) >= Math.abs(nx)) {
-    compartment = nz <= 0 ? 'front' : 'aft';
-  } else {
-    compartment = nx < 0 ? 'port' : 'starboard';
-  }
-
-  return { t: tMin, point: worldHit, compartment };
+/** 依船體局部座標判斷屬於哪個分區（船頭是 -Z、左舷 -X、右舷 +X、後艙 +Z） */
+export function classifyCompartment(local: Vec3, halfExtents: Vec3): CompartmentId {
+  const nx = local.x / Math.max(halfExtents.x, 1e-4);
+  const nz = local.z / Math.max(halfExtents.z, 1e-4);
+  if (Math.abs(nz) >= Math.abs(nx)) return nz <= 0 ? 'front' : 'aft';
+  return nx < 0 ? 'port' : 'starboard';
 }

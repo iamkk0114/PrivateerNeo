@@ -1,0 +1,8 @@
+{
+  "_comment": "碰撞傷害。來源：GDD 第五章第 4 節。傷害 =（法向相對速度 − safe_speed_mps）× damage_per_mps × 質量比例。restitution 是彈開的力道（0＝不反彈、1＝完全反彈），GDD 沒寫，暫定。",
+  "safe_speed_mps": 20.0,
+  "damage_per_mps": 1.5,
+  "shield_absorb_ratio": 0.5,
+  "repeat_cooldown_s": 0.5,
+  "restitution": 0.3
+}

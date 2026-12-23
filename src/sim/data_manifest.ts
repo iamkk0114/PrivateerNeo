@@ -9,6 +9,8 @@ const DATA_FILES = {
   power: 'power.json',
   effects: 'effects.json',
   targetPractice: 'target_practice.json',
+  collision: 'collision.json',
+  system: 'system.json',
   loadClasses: 'load_classes.json',
   strings: 'strings_zh_tw.json',
 } as const;
@@ -31,6 +33,8 @@ export async function loadGameData(
     power: raw.power,
     effects: raw.effects,
     target_practice: raw.targetPractice,
+    collision: raw.collision,
+    system: raw.system,
     load_classes: raw.loadClasses,
     strings: raw.strings,
   };

@@ -5,13 +5,5 @@
     "field_size_m": 240.0,
     "particle_size_m": 0.5,
     "color": [0.8, 0.9, 1.0]
-  },
-  "reference_field": {
-    "_comment": "除錯用的遠處參考物，讓飛行時有東西可以對照速度與方向。seed 固定，每次生成的位置一樣。",
-    "seed": 12345,
-    "count": 150,
-    "extent_m": 3000.0,
-    "size_min_m": 8.0,
-    "size_max_m": 60.0
   }
 }

@@ -19,6 +19,8 @@ export type ActionId =
   | 'toggle_camera_view'
   | 'cycle_priority_mode'
   | 'toggle_shield'
+  | 'cycle_left_mfd'
+  | 'cycle_right_mfd'
   | 'debug_reload_data'
   | 'debug_spawn_target'
   | 'debug_toggle_orbit';
@@ -62,6 +64,8 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'toggle_camera_view', label: '切換視角（駕駛艙／後方）' },
   { id: 'cycle_priority_mode', label: '循環能量優先模式' },
   { id: 'toggle_shield', label: '開關護盾回充' },
+  { id: 'cycle_left_mfd', label: '切換左螢幕頁面' },
+  { id: 'cycle_right_mfd', label: '切換右螢幕頁面' },
   { id: 'debug_spawn_target', label: '生成靶船（除錯）' },
   { id: 'debug_toggle_orbit', label: '靶船巡航開關（除錯）' },
   { id: 'debug_reload_data', label: '熱重載 JSON（除錯）' },
@@ -95,6 +99,8 @@ export function createDefaultBindings(): InputBindings {
       toggle_camera_view: { keyboard: 'KeyV', gamepadButton: 11 }, // R3
       cycle_priority_mode: { keyboard: 'KeyZ', gamepadButton: 12 }, // D-Pad ↑
       toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
+      cycle_left_mfd: { keyboard: 'KeyM', gamepadButton: null },
+      cycle_right_mfd: { keyboard: 'Comma', gamepadButton: null },
       debug_reload_data: { keyboard: 'KeyR', gamepadButton: null },
       debug_spawn_target: { keyboard: 'KeyT', gamepadButton: 9 }, // Start
       debug_toggle_orbit: { keyboard: 'KeyO', gamepadButton: 8 }, // Select/Back
@@ -171,5 +177,6 @@ export function formatKeyCode(code: string | null): string {
   if (!code) return '未綁定';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
+  if (code === 'Comma') return ',';
   return code;
 }

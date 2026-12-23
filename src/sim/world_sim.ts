@@ -1,7 +1,17 @@
+import { generateAsteroids, segmentHitsSphere, type Asteroid } from './asteroids.ts';
+import {
+  bounceShip,
+  collisionDamage,
+  shipCollisionRadius,
+  shipVsSphere,
+  type ShipContact,
+} from './collision.ts';
 import type { DataDB } from './data_db.ts';
 import {
   addVec3,
+  classifyCompartment,
   getForward,
+  inverseRotateVec3ByQuat,
   lengthVec3,
   quatLookDirection,
   scaleVec3,
@@ -10,8 +20,8 @@ import {
   vec3,
 } from './math.ts';
 import { SeededRng } from './rng.ts';
-import { ShipSim, type FiredProjectileSpec } from './ship_sim.ts';
-import type { CompartmentId, ShipControlInput, Vec3 } from './types.ts';
+import { ShipSim, type FiredProjectileSpec, type HitFeedback } from './ship_sim.ts';
+import type { ShipControlInput, Vec3, CompartmentId } from './types.ts';
 
 export interface ActiveProjectile extends FiredProjectileSpec {
   id: number;
@@ -60,6 +70,7 @@ export class WorldSim {
   public projectiles: ActiveProjectile[] = [];
   public explosions: ExplosionEvent[] = [];
   public recentHits: HitLogEntry[] = [];
+  public asteroids: Asteroid[] = [];
   public simTimeS = 0;
   public targetOrbitEnabled = true;
 
@@ -67,12 +78,16 @@ export class WorldSim {
   private nextTargetId = 1;
   private nextExplosionId = 1;
   private nextHitId = 1;
+  /** 同一對物體上次計算碰撞傷害的時間，避免連續扣血 */
+  private collisionTimes = new Map<string, number>();
   private targetOrbits = new Map<string, TargetOrbitState>();
 
   constructor(db: DataDB, seed = 42) {
     this.db = db;
     this.rng = new SeededRng(seed);
     this.player = new ShipSim(db, 'player', 'hauler_starter', true);
+
+    this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
 
     // 開局在玩家前方先放一艘靶船方便立即試射
     this.spawnTargetAhead(db.getTargetPractice().initial_spawn_distance_m);
@@ -82,6 +97,7 @@ export class WorldSim {
       for (const target of this.targets) {
         target.applyData(false);
       }
+      this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
     });
   }
 
@@ -173,70 +189,140 @@ export class WorldSim {
       target.regenShieldUnpowered(dt);
     }
 
-    // 3. 更新投射物並用掃掠線段檢測分區命中
-    const survivingProjectiles: ActiveProjectile[] = [];
+    // 3. 碰撞、投射物與爆炸
+    this.resolveCollisions();
+    this.updateProjectiles(dt);
+    this.targets = this.targets.filter((t) => t.alive);
+
+    for (const exp of this.explosions) {
+      exp.ageS += dt;
+    }
+    this.explosions = this.explosions.filter((e) => e.ageS < e.durationS);
+  }
+
+  private aliveShips(): ShipSim[] {
+    return [this.player, ...this.targets].filter((s) => s.alive);
+  }
+
+  /** 用掃掠線段檢測投射物打中哪艘船的哪個分區；小行星會擋下子彈 */
+  private updateProjectiles(dt: number): void {
+    const surviving: ActiveProjectile[] = [];
     for (const proj of this.projectiles) {
       proj.prevPosition = { ...proj.position };
       const stepVec = scaleVec3(proj.velocity, dt);
       proj.position = addVec3(proj.position, stepVec);
       proj.remainingRangeM -= lengthVec3(stepVec);
+      if (this.projectileHitsShip(proj) || this.projectileHitsObstacle(proj)) continue;
+      if (proj.remainingRangeM > 0) surviving.push(proj);
+    }
+    this.projectiles = surviving;
+  }
 
-      let hitTarget = false;
-      for (const target of this.targets) {
-        if (!target.alive || target.id === proj.ownerId) continue;
+  private projectileHitsObstacle(proj: ActiveProjectile): boolean {
+    return this.asteroids.some((a) =>
+      segmentHitsSphere(proj.prevPosition, proj.position, a.position, a.radiusM),
+    );
+  }
 
-        const hit = segmentHitShipOBB(
-          proj.prevPosition,
-          proj.position,
-          target.position,
-          target.rotation,
-          target.halfExtents,
-        );
-        if (hit) {
-          const weapon = this.db.getWeapon(proj.weaponId);
-          const feedback = target.receiveHit(weapon, hit.compartment);
-          this.recentHits.unshift({
-            id: this.nextHitId++,
-            timeS: this.simTimeS,
-            targetId: target.id,
-            compartment: feedback.compartment,
-            hitPoint: hit.point,
-            shieldDamage: feedback.shieldDamage,
-            shieldAfter: target.shield,
-            armorAfter: target.armor[feedback.compartment],
-            destroyed: feedback.destroyed,
-          });
-          if (this.recentHits.length > 8) {
-            this.recentHits.pop();
-          }
+  private projectileHitsShip(proj: ActiveProjectile): boolean {
+    for (const ship of this.aliveShips()) {
+      if (ship.id === proj.ownerId) continue;
+      const hit = segmentHitShipOBB(
+        proj.prevPosition,
+        proj.position,
+        ship.position,
+        ship.rotation,
+        ship.halfExtents,
+      );
+      if (!hit) continue;
+      const feedback = ship.receiveHit(this.db.getWeapon(proj.weaponId), hit.compartment);
+      this.recordHit(ship, hit.point, feedback);
+      return true;
+    }
+    return false;
+  }
 
-          if (feedback.destroyed) {
-            this.explosions.push({
-              id: this.nextExplosionId++,
-              position: { ...target.position },
-              ageS: 0,
-              durationS: 1.2,
-            });
-          }
+  private recordHit(ship: ShipSim, hitPoint: Vec3, feedback: HitFeedback): void {
+    this.recentHits.unshift({
+      id: this.nextHitId++,
+      timeS: this.simTimeS,
+      targetId: ship.id,
+      compartment: feedback.compartment,
+      hitPoint,
+      shieldDamage: feedback.shieldDamage,
+      shieldAfter: ship.shield,
+      armorAfter: ship.armor[feedback.compartment],
+      destroyed: feedback.destroyed,
+    });
+    if (this.recentHits.length > 8) this.recentHits.pop();
+    if (feedback.destroyed) {
+      this.explosions.push({
+        id: this.nextExplosionId++,
+        position: { ...ship.position },
+        ageS: 0,
+        durationS: 1.2,
+      });
+    }
+  }
 
-          hitTarget = true;
-          break;
-        }
-      }
-
-      if (!hitTarget && proj.remainingRangeM > 0) {
-        survivingProjectiles.push(proj);
+  private resolveCollisions(): void {
+    const ships = this.aliveShips();
+    for (let i = 0; i < ships.length; i++) {
+      const ship = ships[i];
+      this.asteroids.forEach((a, idx) => {
+        const contact = shipVsSphere(ship, a.position, a.radiusM);
+        if (contact) this.hitStaticBody(ship, contact, `asteroid_${idx}`);
+      });
+      for (let j = i + 1; j < ships.length; j++) {
+        this.collideShips(ship, ships[j]);
       }
     }
-    this.projectiles = survivingProjectiles;
+  }
 
-    // 清理已擊毀的靶船
-    this.targets = this.targets.filter((t) => t.alive);
+  /** 撞上固定物（小行星、太空站）：對方質量視為無限大，自己承受全部傷害。回傳撞擊速度 */
+  private hitStaticBody(ship: ShipSim, contact: ShipContact, bodyId: string): number {
+    const cfg = this.db.getCollision();
+    const closing = bounceShip(ship, contact, vec3(), 1, cfg.restitution);
+    this.damageByCollision(ship, contact, closing, 1, bodyId);
+    return closing;
+  }
 
-    // 4. 更新爆炸事件生命週期
-    for (const exp of this.explosions) {
-      exp.ageS += dt;
-    }
-    this.explosions = this.explosions.filter((e) => e.ageS < e.durationS);
+  private collideShips(a: ShipSim, b: ShipSim): void {
+    const contactA = shipVsSphere(a, b.position, shipCollisionRadius(b));
+    if (!contactA) return;
+    const cfg = this.db.getCollision();
+    // 質量比例 = 對方質量 ÷ 雙方總質量，同時決定誰被彈開比較多
+    const shareA = b.totalMassU / (a.totalMassU + b.totalMassU);
+    const contactB: ShipContact = {
+      ...contactA,
+      normal: scaleVec3(contactA.normal, -1),
+      compartment: classifyCompartment(
+        inverseRotateVec3ByQuat(subVec3(contactA.point, b.position), b.rotation),
+        b.halfExtents,
+      ),
+    };
+    const velA = a.velocity;
+    const closing = bounceShip(a, contactA, b.velocity, shareA, cfg.restitution);
+    bounceShip(b, contactB, velA, 1 - shareA, cfg.restitution);
+    this.damageByCollision(a, contactA, closing, shareA, b.id);
+    this.damageByCollision(b, contactB, closing, 1 - shareA, a.id);
+  }
+
+  private damageByCollision(
+    ship: ShipSim,
+    contact: ShipContact,
+    closingMps: number,
+    massRatio: number,
+    otherId: string,
+  ): void {
+    const cfg = this.db.getCollision();
+    const damage = collisionDamage(cfg, closingMps, massRatio);
+    if (damage <= 0) return;
+    const pairKey = `${ship.id}|${otherId}`;
+    const last = this.collisionTimes.get(pairKey) ?? -Infinity;
+    if (this.simTimeS - last < cfg.repeat_cooldown_s) return;
+    this.collisionTimes.set(pairKey, this.simTimeS);
+    const feedback = ship.receiveCollision(damage, cfg.shield_absorb_ratio, contact.compartment);
+    this.recordHit(ship, contact.point, feedback);
   }
 }

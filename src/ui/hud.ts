@@ -3,6 +3,8 @@ import type { DataDB } from '../sim/data_db.ts';
 import { POWER_CHANNELS } from '../sim/power_system.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
+import { MfdPanel } from './mfd.ts';
+import { LEFT_PAGES, RIGHT_PAGES } from './mfd_pages.ts';
 import { RadarCanvas } from './radar_canvas.ts';
 
 /** 目前火力群組的一行描述：武器名稱、門數與彈藥 */
@@ -22,10 +24,10 @@ export function describeFireGroup(ship: ShipSim, db: DataDB): string {
 }
 
 /**
- * 階段 0 現代科幻風 HUD：
+ * 現代科幻風 HUD：
  * - Layer 1 擋風玻璃全息投影：彈道準心、敵機鎖定框、畫面外邊緣導引箭頭、前置預判點（Lead Pip）
  * - Layer 2 2.5D 駕駛艙框架示意層（含轉向視差晃動與開火微反光，後方視角自動隱藏）
- * - Layer 3 底部中控台：左側電容/武器、中央斜角 3D 立體雷達、右側航行狀態
+ * - Layer 3 底部中控台：左側電容/武器、中央斜角 3D 立體雷達、右側航行狀態，兩旁為左右 MFD
  */
 export class HudView {
   private readonly root: HTMLElement;
@@ -47,13 +49,14 @@ export class HudView {
   private readonly assistBadge: HTMLElement;
   private readonly abBadge: HTMLElement;
   private readonly viewBadge: HTMLElement;
-  private readonly targetPanel: HTMLElement;
+  public readonly leftMfd: MfdPanel;
+  public readonly rightMfd: MfdPanel;
   private readonly radar: RadarCanvas;
 
   private prevProjectileCount = 0;
   private flashDecay = 0;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, onCommand: (command: string) => void) {
     this.root = container;
     this.root.innerHTML = `
       <div class="cockpit-frame" id="hud-cockpit-frame" aria-hidden="true">
@@ -75,8 +78,6 @@ export class HudView {
       </div>
       <div class="offscreen-arrow hidden" id="hud-offscreen-arrow" aria-hidden="true">▲</div>
       <div class="lead-pip hidden" id="hud-lead-pip" aria-hidden="true"></div>
-
-      <div class="target-panel" id="hud-target"></div>
 
       <!-- Layer 3：底部中控台（左：電容與武器 / 中：3D 立體雷達 / 右：航行狀態） -->
       <div class="bottom-hud">
@@ -132,7 +133,8 @@ export class HudView {
     this.assistBadge = this.root.querySelector('#hud-assist') as HTMLElement;
     this.abBadge = this.root.querySelector('#hud-ab') as HTMLElement;
     this.viewBadge = this.root.querySelector('#hud-view') as HTMLElement;
-    this.targetPanel = this.root.querySelector('#hud-target') as HTMLElement;
+    this.leftMfd = new MfdPanel(this.root, 'left', LEFT_PAGES, 'M 切換頁面', onCommand);
+    this.rightMfd = new MfdPanel(this.root, 'right', RIGHT_PAGES, ', 切換頁面', onCommand);
     this.radar = new RadarCanvas(this.root.querySelector('#hud-radar-canvas') as HTMLCanvasElement);
   }
 
@@ -231,31 +233,8 @@ export class HudView {
     // 5. 繪製 3D 立體雷達
     this.radar.render(world);
 
-    // 6. 右上靶船分區裝甲面板
-    const nearest = world.getNearestTarget();
-    if (!nearest) {
-      this.targetPanel.innerHTML = `<div class="hud-label">目標 TARGET</div><div class="hud-muted">無存活靶船（按 T 生成）</div>`;
-      return;
-    }
-
-    const t = nearest.ship;
-    const shieldPct = t.shieldMax > 0 ? Math.round((t.shield / t.shieldMax) * 100) : 0;
-    const fmt = (id: 'front' | 'port' | 'starboard' | 'aft', zh: string) => {
-      const cur = Math.round(t.armor[id]);
-      const max = Math.round(t.armorMax[id]);
-      const hitClass = t.lastHitCompartment === id && t.timeSinceLastHitS < 0.35 ? 'hit' : '';
-      return `<div class="comp-row ${hitClass}"><span>${zh}</span><span>${cur}/${max}</span></div>`;
-    };
-
-    this.targetPanel.innerHTML = `
-      <div class="hud-label">最近靶船 ${t.id} · ${Math.round(nearest.distanceM)} m</div>
-      <div class="shield-line">護盾：${Math.round(t.shield)} / ${Math.round(t.shieldMax)} (${shieldPct}%)</div>
-      <div class="comp-grid">
-        ${fmt('front', '前艙')}
-        ${fmt('aft', '後艙')}
-        ${fmt('port', '左舷')}
-        ${fmt('starboard', '右舷')}
-      </div>
-    `;
+    // 6. 左右 MFD
+    this.leftMfd.update(world);
+    this.rightMfd.update(world);
   }
 }

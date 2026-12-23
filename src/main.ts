@@ -33,7 +33,7 @@ async function bootstrap(): Promise<void> {
   const world = new WorldSim(db, 42);
   const renderer = new SpaceRenderer(canvas, world);
   const input = new InputManager();
-  const hud = new HudView(hudLayer);
+  const hud = new HudView(hudLayer, () => {});
 
   const reloadData = async (): Promise<void> => {
     try {
@@ -91,6 +91,8 @@ async function bootstrap(): Promise<void> {
     if (debugActions.toggleOrbitJustPressed) toggleOrbit();
     if (debugActions.toggleCameraJustPressed) toggleCamera();
     if (input.consumePressed('cycle_priority_mode')) world.player.power.cyclePriorityMode();
+    if (input.consumePressed('cycle_left_mfd')) hud.leftMfd.cycle();
+    if (input.consumePressed('cycle_right_mfd')) hud.rightMfd.cycle();
     if (input.consumePressed('toggle_shield')) world.player.toggleShield();
 
     // 開著設定視窗時暫停模擬，避免改按鍵時被打爆

@@ -1,4 +1,5 @@
 import type {
+  CollisionConfig,
   EffectsConfig,
   EquipmentItemConfig,
   EquipmentTable,
@@ -6,6 +7,7 @@ import type {
   LoadClassConfig,
   PowerConfig,
   ShipConfig,
+  SystemConfig,
   TargetPracticeConfig,
   WeaponConfig,
 } from './types.ts';
@@ -75,6 +77,14 @@ export class DataDB {
 
   getTargetPractice(): TargetPracticeConfig {
     return this.bundle.target_practice;
+  }
+
+  getCollision(): CollisionConfig {
+    return this.bundle.collision;
+  }
+
+  getSystem(): SystemConfig {
+    return this.bundle.system;
   }
 
   getLoadClasses(): LoadClassConfig[] {

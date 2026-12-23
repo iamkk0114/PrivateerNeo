@@ -3,10 +3,12 @@
  * 任何一項不符就丟出例外並以非零狀態結束。
  */
 import assert from 'node:assert/strict';
+import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
 import { createShipInstance, getLoadRatio } from '../src/sim/ship_instance.ts';
 import { ShipSim } from '../src/sim/ship_sim.ts';
 import { IDLE_INPUT } from '../src/sim/types.ts';
+import { WorldSim } from '../src/sim/world_sim.ts';
 import { loadDbFromDisk } from './load_data.ts';
 
 const DT = 1 / 60;
@@ -81,6 +83,43 @@ check('沒裝後燃器時按住也不會啟動', () => {
   const ship = new ShipSim(db, 'p', 'hauler_starter', true);
   ship.step(DT, { ...IDLE_INPUT, afterburner: true });
   assert.equal(ship.afterburnerActive, false);
+});
+
+console.log('[碰撞]');
+check('撞小行星傷害符合 GDD 驗算：30→15、100→120、250→345，20 m/s 以下不扣血', () => {
+  const cfg = db.getCollision();
+  assert.equal(collisionDamage(cfg, 20, 1), 0);
+  assert.equal(collisionDamage(cfg, 30, 1), 15);
+  assert.equal(collisionDamage(cfg, 100, 1), 120);
+  assert.equal(collisionDamage(cfg, 250, 1), 345);
+});
+check('正面撞上小行星：前艙受損、護盾吸收一半、船被彈開且不會穿過去', () => {
+  const world = new WorldSim(db, 1);
+  world.targets = [];
+  world.asteroids = [{ position: { x: 0, y: 0, z: -60 }, radiusM: 30, spin: { x: 0, y: 0, z: 0 } }];
+  const p = world.player;
+  p.throttle = 0.4;
+  p.speedMps = 100;
+  p.velocity = { x: 0, y: 0, z: -100 };
+  for (let t = 0; t < 1; t += DT) world.step(DT, IDLE_INPUT);
+  near(p.armor.front, 240, 1, '前艙裝甲');
+  near(p.shield, 240, 1, '護盾');
+  assert.ok(p.position.z > -30, `船應停在小行星外，z=${p.position.z}`);
+});
+check('小船撞大船時小船傷得重', () => {
+  const world = new WorldSim(db, 1);
+  world.targetOrbitEnabled = false;
+  world.asteroids = [];
+  const pirate = world.targets[0];
+  pirate.position = { x: 0, y: 0, z: -40 };
+  const p = world.player;
+  p.throttle = 0.5;
+  p.speedMps = 125;
+  p.velocity = { x: 0, y: 0, z: -125 };
+  for (let t = 0; t < 0.5; t += DT) world.step(DT, IDLE_INPUT);
+  const lost = (s: ShipSim): number =>
+    s.shieldMax - s.shield + s.armorMax.front - s.armor.front;
+  assert.ok(lost(pirate) > lost(p) && lost(p) > 0, `海盜 ${lost(pirate)} vs 貨船 ${lost(p)}`);
 });
 
 console.log(`\n全部通過：${passed} 項`);

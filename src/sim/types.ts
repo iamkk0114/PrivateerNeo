@@ -150,13 +150,37 @@ export interface EffectsConfig {
     particle_size_m: number;
     color: [number, number, number];
   };
-  reference_field: {
-    seed: number;
-    count: number;
-    extent_m: number;
-    size_min_m: number;
-    size_max_m: number;
-  };
+}
+
+export interface CollisionConfig {
+  safe_speed_mps: number;
+  damage_per_mps: number;
+  shield_absorb_ratio: number;
+  repeat_cooldown_s: number;
+  restitution: number;
+}
+
+export interface NavPointConfig {
+  id: string;
+  name_key: string;
+  position_m: Vec3;
+  /** 躍遷抵達時離導航點多遠 */
+  arrival_distance_m: number;
+}
+
+export interface AsteroidFieldConfig {
+  seed: number;
+  count: number;
+  center_m: Vec3;
+  extent_m: number;
+  clear_radius_m: number;
+  radius_min_m: number;
+  radius_max_m: number;
+}
+
+export interface SystemConfig {
+  nav_points: NavPointConfig[];
+  asteroid_fields: AsteroidFieldConfig[];
 }
 
 /** 練習用靶船的生成與繞圈巡航數值 */
@@ -178,6 +202,8 @@ export interface GameDataBundle {
   power: PowerConfig;
   effects: EffectsConfig;
   target_practice: TargetPracticeConfig;
+  collision: CollisionConfig;
+  system: SystemConfig;
   load_classes: { classes: LoadClassConfig[] };
   strings: Record<string, string>;
 }
