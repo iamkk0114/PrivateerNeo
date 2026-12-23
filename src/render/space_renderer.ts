@@ -30,6 +30,8 @@ export interface TargetOverlayState {
 
 interface TargetVisualEntry {
   root: THREE.Group;
+  /** 船身與機鼻，以受擊範圍半尺寸縮放 */
+  body: THREE.Group;
   shieldMesh: THREE.Mesh;
   shieldMat: THREE.ShaderMaterial;
   rippleAgeS: number;
@@ -136,14 +138,15 @@ export class SpaceRenderer {
     this.laserMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
     this.cannonGeo = new THREE.BoxGeometry(0.24, 0.24, 3.6);
     this.cannonMat = new THREE.MeshBasicMaterial({ color: 0xffc844 });
-    this.targetHullGeo = new THREE.BoxGeometry(6.0, 3.0, 10.0);
+    // 靶船船身與機鼻以「半尺寸 = 1」建模，實際大小由 syncTargetSize 依受擊範圍縮放
+    this.targetHullGeo = new THREE.BoxGeometry(2, 2, 2);
     this.targetHullMat = new THREE.MeshStandardMaterial({
       color: 0x8d3438,
       roughness: 0.35,
       metalness: 0.72,
     });
     this.targetAccentMat = new THREE.MeshBasicMaterial({ color: 0xff7738 });
-    this.targetNoseGeo = new THREE.BoxGeometry(2.6, 0.65, 0.6);
+    this.targetNoseGeo = new THREE.BoxGeometry(0.867, 0.433, 0.12);
     this.targetShieldGeo = new THREE.SphereGeometry(1, 24, 18);
 
     this.sharedGeometries.push(
@@ -276,27 +279,31 @@ export class SpaceRenderer {
     this.scene.add(instanced);
   }
 
-  private createTargetVisual(ship: ShipSim): TargetVisualEntry {
+  private createTargetVisual(): TargetVisualEntry {
     const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
     const hull = new THREE.Mesh(this.targetHullGeo, this.targetHullMat);
-    root.add(hull);
+    body.add(hull);
 
     // 機鼻發光條（辨識前艙方向）
     const nose = new THREE.Mesh(this.targetNoseGeo, this.targetAccentMat);
-    nose.position.set(0, 0.25, -5.2);
-    root.add(nose);
+    nose.position.set(0, 0.167, -1.04);
+    body.add(nose);
 
     // 護盾受擊波紋橢球外罩
     const shieldMat = createShieldMaterial();
     const shieldMesh = new THREE.Mesh(this.targetShieldGeo, shieldMat);
-    shieldMesh.scale.set(
-      ship.halfExtents.x * 1.45,
-      ship.halfExtents.y * 1.7,
-      ship.halfExtents.z * 1.25,
-    );
     root.add(shieldMesh);
 
-    return { root, shieldMesh, shieldMat, rippleAgeS: 10 };
+    return { root, body, shieldMesh, shieldMat, rippleAgeS: 10 };
+  }
+
+  /** 讓靶船外觀與護盾罩大小跟著受擊範圍走（每幀同步，按 R 熱重載後立即生效） */
+  private syncTargetSize(visual: TargetVisualEntry, ship: ShipSim): void {
+    const { x, y, z } = ship.halfExtents;
+    visual.body.scale.set(x, y, z);
+    visual.shieldMesh.scale.set(x * 1.45, y * 1.7, z * 1.25);
   }
 
   private createExplosionPoints(): THREE.Points {
@@ -451,11 +458,12 @@ export class SpaceRenderer {
       activeTargetIds.add(target.id);
       let visual = this.targetVisuals.get(target.id);
       if (!visual) {
-        visual = this.createTargetVisual(target);
+        visual = this.createTargetVisual();
         this.targetVisuals.set(target.id, visual);
         this.scene.add(visual.root);
       }
       this.syncShipTransform(visual.root, target, px, py, pz);
+      this.syncTargetSize(visual, target);
 
       if (visual.rippleAgeS < RIPPLE_DURATION_S) {
         visual.rippleAgeS += frameDt;
