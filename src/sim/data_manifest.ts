@@ -14,6 +14,8 @@ const DATA_FILES = {
   commodities: 'commodities.json',
   pirateBehavior: 'behaviors/pirate.json',
   encounters: 'encounters.json',
+  station: 'station.json',
+  start: 'start.json',
   loadClasses: 'load_classes.json',
   strings: 'strings_zh_tw.json',
 } as const;
@@ -41,6 +43,8 @@ export async function loadGameData(
     commodities: raw.commodities,
     behaviors: { pirate: raw.pirateBehavior },
     encounters: raw.encounters,
+    station: raw.station,
+    start: raw.start,
     load_classes: raw.loadClasses,
     strings: raw.strings,
   };

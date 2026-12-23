@@ -21,6 +21,8 @@ export type ActionId =
   | 'toggle_shield'
   | 'jump_drive'
   | 'cycle_nav'
+  | 'request_dock'
+  | 'pay_fine'
   | 'comply_hail'
   | 'refuse_hail'
   | 'jettison_cargo'
@@ -72,6 +74,8 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'toggle_shield', label: '開關護盾回充' },
   { id: 'jump_drive', label: '緊急躍遷（充能／取消／啟動）' },
   { id: 'cycle_nav', label: '切換導航點' },
+  { id: 'request_dock', label: '確認對接' },
+  { id: 'pay_fine', label: '通訊繳清罰款' },
   { id: 'comply_hail', label: '答應勒索（交貨）' },
   { id: 'refuse_hail', label: '拒絕勒索' },
   { id: 'jettison_cargo', label: '拋棄一櫃貨物' },
@@ -113,6 +117,8 @@ export function createDefaultBindings(): InputBindings {
       toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
       jump_drive: { keyboard: 'KeyJ', gamepadButton: 14 }, // D-Pad ←
       cycle_nav: { keyboard: 'KeyN', gamepadButton: 15 }, // D-Pad →
+      request_dock: { keyboard: 'KeyG', gamepadButton: 13 }, // D-Pad ↓
+      pay_fine: { keyboard: 'KeyP', gamepadButton: null },
       comply_hail: { keyboard: 'KeyY', gamepadButton: null },
       refuse_hail: { keyboard: 'KeyU', gamepadButton: null },
       jettison_cargo: { keyboard: 'KeyB', gamepadButton: null },

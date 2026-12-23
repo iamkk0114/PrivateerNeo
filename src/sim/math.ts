@@ -22,6 +22,10 @@ export function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) };
+}
+
 export function vec3(x = 0, y = 0, z = 0): Vec3 {
   return { x, y, z };
 }
@@ -126,6 +130,26 @@ export function rotateVec3ByQuat(v: Vec3, q: Quat): Vec3 {
 /** 用四元數逆旋轉向量（世界 → 局部） */
 export function inverseRotateVec3ByQuat(v: Vec3, q: Quat): Vec3 {
   return rotateVec3ByQuat(v, { x: -q.x, y: -q.y, z: -q.z, w: q.w });
+}
+
+/** 往目標姿態旋轉，最多轉 maxRad 弧度 */
+export function rotateQuatToward(from: Quat, to: Quat, maxRad: number): Quat {
+  let dot = from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w;
+  // q 與 -q 是同一個姿態，取較近的那一側
+  const sign = dot < 0 ? -1 : 1;
+  dot = Math.min(1, Math.abs(dot));
+  const angle = 2 * Math.acos(dot);
+  if (angle <= maxRad || angle < 1e-6) return to;
+  const half = angle / 2;
+  const t = maxRad / angle;
+  const a = Math.sin((1 - t) * half) / Math.sin(half);
+  const b = (Math.sin(t * half) / Math.sin(half)) * sign;
+  return normalizeQuat({
+    x: from.x * a + to.x * b,
+    y: from.y * a + to.y * b,
+    z: from.z * a + to.z * b,
+    w: from.w * a + to.w * b,
+  });
 }
 
 /** 取得船頭方向（局部 -Z 轉世界座標） */

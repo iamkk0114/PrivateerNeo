@@ -44,6 +44,36 @@ export function shipVsSphere(ship: ShipSim, center: Vec3, radius: number): ShipC
   };
 }
 
+/** 船（以球體近似）vs. 軸對齊方塊，用於太空站外形 */
+export function shipVsBox(ship: ShipSim, center: Vec3, half: Vec3): ShipContact | null {
+  const radius = shipCollisionRadius(ship);
+  const rel = subVec3(ship.position, center);
+  const closest = {
+    x: clamp(rel.x, -half.x, half.x),
+    y: clamp(rel.y, -half.y, half.y),
+    z: clamp(rel.z, -half.z, half.z),
+  };
+  const diff = subVec3(rel, closest);
+  const dist = lengthVec3(diff);
+  if (dist >= radius) return null;
+
+  let normal: Vec3;
+  let penetrationM: number;
+  if (dist > 1e-6) {
+    normal = scaleVec3(diff, 1 / dist);
+    penetrationM = radius - dist;
+  } else {
+    // 船心已在方塊內：從最淺的一面推出去
+    const axes = (['x', 'y', 'z'] as const).map((k) => ({ k, depth: half[k] - Math.abs(rel[k]) }));
+    const { k, depth } = axes.sort((a, b) => a.depth - b.depth)[0];
+    normal = { x: 0, y: 0, z: 0, [k]: rel[k] < 0 ? -1 : 1 };
+    penetrationM = depth + radius;
+  }
+  const point = addVec3(center, closest);
+  const local = inverseRotateVec3ByQuat(scaleVec3(normal, -1), ship.rotation);
+  return { normal, penetrationM, point, compartment: classifyCompartment(local, { x: 1, y: 1, z: 1 }) };
+}
+
 /** GDD 第五章第 4 節：傷害 =（法向相對速度 − 20）× 1.5 × 質量比例 */
 export function collisionDamage(cfg: CollisionConfig, closingMps: number, massRatio: number): number {
   return Math.max(0, closingMps - cfg.safe_speed_mps) * cfg.damage_per_mps * massRatio;

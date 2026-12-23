@@ -89,6 +89,8 @@ export class SpaceRenderer {
   private dustLines: THREE.LineSegments | null = null;
   private dustBasePositions: Float32Array = new Float32Array(0);
   private dustFieldSize = 240;
+  private stationGroup: THREE.Group | null = null;
+  private stationMaterials: THREE.Material[] = [];
   private asteroidMesh: THREE.InstancedMesh | null = null;
   private asteroidMatrices: THREE.Matrix4[] = [];
   private readonly scratchMatrix = new THREE.Matrix4();
@@ -242,6 +244,46 @@ export class SpaceRenderer {
     this.scene.add(this.dustLines);
 
     this.rebuildAsteroids(world);
+    this.rebuildStation(world);
+  }
+
+  /** 太空站：直接用 station.json 的方塊組成，看到的外形就是會撞到的外形 */
+  private rebuildStation(world: WorldSim): void {
+    this.disposeStation();
+    if (!world.station) return;
+    const cfg = world.db.getStation();
+    const group = new THREE.Group();
+    const add = (center: Vec3, half: Vec3, mat: THREE.Material): void => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), mat);
+      mesh.position.set(center.x, center.y, center.z);
+      group.add(mesh);
+    };
+    const hull = new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.55, metalness: 0.5 });
+    const strip = new THREE.MeshBasicMaterial({ color: 0x59d8ff });
+    const beacon = new THREE.MeshBasicMaterial({ color: 0xffb648 });
+    for (const part of cfg.parts) {
+      add(part.center_m, part.half_m, hull);
+      // 每個模組腰間一圈燈帶，遠看也分得出是人造物
+      const { x, y, z } = part.half_m;
+      if (y > 15) add(part.center_m, { x: x + 0.6, y: 1.4, z: z + 0.6 }, strip);
+    }
+    // 機庫口：面向 -Z 的發光框，標示對接方向
+    const port = cfg.dock_port_m;
+    for (const sx of [-1, 1]) {
+      add({ x: port.x + sx * 22, y: port.y, z: port.z + 7 }, { x: 1.5, y: 15, z: 1.5 }, beacon);
+      add({ x: port.x, y: port.y + sx * 15, z: port.z + 7 }, { x: 23, y: 1.5, z: 1.5 }, beacon);
+    }
+    this.stationGroup = group;
+    this.stationMaterials = [hull, strip, beacon];
+    this.scene.add(group);
+  }
+
+  private disposeStation(): void {
+    if (!this.stationGroup) return;
+    this.scene.remove(this.stationGroup);
+    for (const mesh of this.stationGroup.children) (mesh as THREE.Mesh).geometry.dispose();
+    for (const m of this.stationMaterials) m.dispose();
+    this.stationGroup = null;
   }
 
   /** 小行星（InstancedMesh）：位置與半徑直接讀模擬層，所見即所撞 */
@@ -357,6 +399,7 @@ export class SpaceRenderer {
     }
 
     // 2. 更新玩家船姿態（永遠置於渲染原點）
+    this.playerRoot.visible = p.alive;
     this.playerRoot.position.set(0, 0, 0);
     this.playerRoot.quaternion.set(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w);
     this.playerHullMesh.rotation.z = this.cameraMode === 'chase' ? p.bankDeg * DEG_TO_RAD : 0;
@@ -446,6 +489,11 @@ export class SpaceRenderer {
         this.asteroidMesh?.setMatrixAt(i, mat);
       });
       this.asteroidMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    if (this.stationGroup && world.station) {
+      const s = world.station.position;
+      this.stationGroup.position.set(s.x - px, s.y - py, s.z - pz);
     }
 
     // 6. 同步靶船與護盾波紋動畫
@@ -591,7 +639,7 @@ export class SpaceRenderer {
     }
     const len = Math.hypot(cam.x, cam.y) || 1;
     return {
-      xPct: Math.max(4, Math.min(96, 50 + (cam.x / len) * 46)),
+      xPct: Math.max(7, Math.min(93, 50 + (cam.x / len) * 46)),
       yPct: Math.max(8, Math.min(68, 40 - (cam.y / len) * 34)),
       onScreen: false,
     };
@@ -713,6 +761,7 @@ export class SpaceRenderer {
   dispose(): void {
     window.removeEventListener('resize', this.handleResizeBound);
     this.skybox.dispose();
+    this.disposeStation();
     if (this.dustLines) {
       this.dustLines.geometry.dispose();
       (this.dustLines.material as THREE.Material).dispose();
@@ -731,6 +780,8 @@ export class SpaceRenderer {
     for (const g of this.sharedGeometries) g.dispose();
     for (const m of this.sharedMaterials) m.dispose();
     this.composer.dispose();
+    this.bloomPass.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

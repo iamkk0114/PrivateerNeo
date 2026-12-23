@@ -9,13 +9,6 @@ import {
   type InputBindings,
 } from './bindings.ts';
 
-export interface DebugActions {
-  reloadDataJustPressed: boolean;
-  spawnTargetJustPressed: boolean;
-  toggleOrbitJustPressed: boolean;
-  toggleCameraJustPressed: boolean;
-}
-
 /**
  * InputManager：鍵盤＋原生手把（Gamepad API）統一輸入層。
  * 所有鍵盤與手把對應皆從 InputBindings 讀取，支援執行中即時修改並寫入 localStorage。
@@ -186,21 +179,8 @@ export class InputManager {
     return !this.paused && this.consumeActionJustPressed(action, this.getActiveGamepad());
   }
 
-  sampleDebugActions(): DebugActions {
-    if (this.paused) {
-      return {
-        reloadDataJustPressed: false,
-        spawnTargetJustPressed: false,
-        toggleOrbitJustPressed: false,
-        toggleCameraJustPressed: false,
-      };
-    }
-    const pad = this.getActiveGamepad();
-    return {
-      reloadDataJustPressed: this.consumeActionJustPressed('debug_reload_data', pad),
-      spawnTargetJustPressed: this.consumeActionJustPressed('debug_spawn_target', pad),
-      toggleOrbitJustPressed: this.consumeActionJustPressed('debug_toggle_orbit', pad),
-      toggleCameraJustPressed: this.consumeActionJustPressed('toggle_camera_view', pad),
-    };
+  /** 切換場景時丟掉尚未處理的按鍵，避免在站內按的鍵到太空才生效 */
+  clearJustPressed(): void {
+    this.justPressedKeys.clear();
   }
 }

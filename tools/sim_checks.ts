@@ -6,9 +6,12 @@ import assert from 'node:assert/strict';
 import { addCargo, countContainers } from '../src/sim/cargo.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
-import { addVec3, lengthVec3, subVec3 } from '../src/sim/math.ts';
+import { GameSession } from '../src/sim/game_session.ts';
+import { addVec3, lengthVec3, quatLookDirection, subVec3 } from '../src/sim/math.ts';
 import type { PirateAi } from '../src/sim/pirate_ai.ts';
 import { createShipInstance, getLoadRatio } from '../src/sim/ship_instance.ts';
+import { getRepairCostCr } from '../src/sim/shop.ts';
+import { TAG_WANTED } from '../src/sim/station_control.ts';
 import { ShipSim } from '../src/sim/ship_sim.ts';
 import { IDLE_INPUT } from '../src/sim/types.ts';
 import { WorldSim } from '../src/sim/world_sim.ts';
@@ -223,6 +226,99 @@ check('超載時無法躍遷', () => {
   world.pressJump();
   assert.equal(world.player.loadClass.id, 'overload');
   assert.equal(world.player.jumpPhase, 'idle');
+});
+
+console.log('[太空站]');
+
+/** 起飛後把玩家放到離太空站指定距離（正面 -Z 方向）並停住 */
+function nearStation(distanceM: number): { session: GameSession; world: WorldSim } {
+  const session = new GameSession(db);
+  const world = session.launch();
+  const p = world.player;
+  p.position = { x: 0, y: -30, z: -distanceM };
+  p.velocity = { x: 0, y: 0, z: 0 };
+  p.speedMps = 0;
+  p.throttle = 0;
+  return { session, world };
+}
+
+function flySession(session: GameSession, seconds: number, done: () => boolean): void {
+  for (let t = 0; t < seconds && !done(); t += DT) session.step(DT, IDLE_INPUT);
+}
+
+check('1,500 m 內可對接，按下後自動進港、進站後裝甲保留、日期前進', () => {
+  const { session, world } = nearStation(1700);
+  session.step(DT, IDLE_INPUT);
+  world.requestDock();
+  assert.equal(world.station?.docking, null, '1,700 m 還不能對接');
+  world.player.position.z = -1400;
+  world.player.armor.port = 100;
+  session.step(DT, IDLE_INPUT);
+  world.requestDock();
+  flySession(session, 30, () => session.mode === 'docked');
+  assert.equal(session.mode, 'docked');
+  assert.equal(session.state.ship.compartments.port?.armor, 100);
+  assert.equal(session.state.days, 0.5);
+  assert.ok(getRepairCostCr(db, session.state.ship) > 0);
+});
+check('戰鬥中要 500 m 內才給對接，程序 5 秒，期間仍會受擊', () => {
+  const { session, world } = nearStation(1200);
+  world.spawnPirates(1);
+  session.step(DT, IDLE_INPUT);
+  assert.equal(world.station?.offer, null);
+  world.player.position.z = -450;
+  session.step(DT, IDLE_INPUT);
+  assert.equal(world.station?.offer, 'combat');
+  world.requestDock();
+  const start = world.simTimeS;
+  for (let i = 0; i < 60; i++) session.step(DT, IDLE_INPUT);
+  world.player.receiveCollision(50, 0.5, 'aft');
+  assert.ok(world.player.shield < world.player.shieldMax);
+  flySession(session, 10, () => session.mode === 'docked');
+  near(world.simTimeS - start, 5, 0.1, '對接時間');
+});
+check('通緝犯被拒絕並倒數；繳清罰款後可以降落，錢不夠會記帳', () => {
+  const { session, world } = nearStation(1000);
+  session.state.tags.push(TAG_WANTED);
+  session.step(DT, IDLE_INPUT);
+  assert.ok(world.station?.refuseLeftS !== null);
+  world.requestDock();
+  assert.equal(world.station?.docking, null);
+  world.station?.payFine();
+  assert.equal(session.state.moneyCr, -50000);
+  session.step(DT, IDLE_INPUT);
+  assert.equal(world.station?.offer, 'normal');
+});
+check('撞太空站兩次成為通緝犯，每次罰款', () => {
+  const { session, world } = nearStation(300);
+  const p = world.player;
+  for (let i = 0; i < 2; i++) {
+    p.position = { x: 0, y: -30, z: -130 };
+    p.speedMps = 60;
+    p.velocity = { x: 0, y: 0, z: 60 };
+    p.rotation = quatLookDirection({ x: 0, y: 0, z: 1 });
+    p.throttle = 0.24;
+    for (let t = 0; t < 1; t += DT) session.step(DT, IDLE_INPUT);
+  }
+  assert.equal(session.state.moneyCr, 50000);
+  assert.ok(session.state.tags.includes(TAG_WANTED));
+  assert.ok(p.alive);
+});
+check('安全區內不生成遭遇', () => {
+  const { session, world } = nearStation(2500);
+  flySession(session, 120, () => world.pirates.size > 0);
+  assert.equal(world.pirates.size, 0);
+});
+check('被擊毀後可回到上次起飛前的狀態', () => {
+  const { session, world } = nearStation(4000);
+  session.state.moneyCr = 1;
+  world.player.receiveCollision(99999, 0, 'front');
+  flySession(session, 5, () => session.mode === 'dead');
+  assert.equal(session.mode, 'dead');
+  session.restoreFromPort();
+  assert.equal(session.mode, 'docked');
+  assert.equal(session.state.moneyCr, 150000);
+  assert.equal(session.state.ship.compartments.front?.armor, 300);
 });
 
 console.log(`\n全部通過：${passed} 項`);

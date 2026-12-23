@@ -16,7 +16,16 @@ body,
   user-select: none;
 }
 
-#game-canvas {
+[hidden] {
+  display: none !important;
+}
+
+#viewport {
+  width: 100%;
+  height: 100%;
+}
+
+.game-canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -782,4 +791,201 @@ body,
   display: block;
   height: 100%;
   background: #ffc65c;
+}
+
+/* 太空站 2D 介面 */
+.station {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #0a121c;
+  color: #d8ecff;
+  font-size: 14px;
+}
+
+.station button {
+  padding: 7px 14px;
+  font: inherit;
+  color: #e4f3ff;
+  background: #1c3a56;
+  border: 1px solid #3c6d98;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.station button:hover:not(:disabled) {
+  background: #275077;
+}
+
+.station button:focus-visible {
+  outline: 2px solid #ffc65c;
+  outline-offset: 2px;
+}
+
+.station button:disabled {
+  color: #6f8598;
+  background: #14222f;
+  border-color: #253a4c;
+  cursor: default;
+}
+
+.station-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 20px;
+  background: #101c2b;
+  border-bottom: 1px solid #28435c;
+}
+
+.station-bar nav {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.station-bar nav button.active {
+  color: #04121e;
+  background: #58d8ff;
+  border-color: #58d8ff;
+}
+
+.station-day {
+  color: #8fb0cb;
+}
+
+.station-money {
+  min-width: 130px;
+  text-align: right;
+  font-weight: 700;
+  color: #ffd68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.station-money.debt {
+  color: #ff8b72;
+}
+
+.station .launch-btn {
+  color: #1d1200;
+  font-weight: 700;
+  background: #ffc65c;
+  border-color: #ffc65c;
+}
+
+.station .launch-btn:hover:not(:disabled) {
+  background: #ffd98f;
+}
+
+.station-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.hangar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  height: 100%;
+}
+
+.hangar-scene {
+  width: 100%;
+  height: 100%;
+}
+
+.panel {
+  padding: 22px 24px;
+  background: #0f1b29;
+}
+
+.station h2 {
+  margin-bottom: 14px;
+  font-size: 18px;
+}
+
+.stat-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid #1d3042;
+}
+
+.stat-list dt {
+  color: #8fb0cb;
+  white-space: nowrap;
+}
+
+.stat-list dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bad {
+  color: #ff8b72;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* 被擊毀 */
+.game-over {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgba(16, 3, 3, 0.8);
+}
+
+.game-over[hidden] {
+  display: none;
+}
+
+.game-over h1 {
+  font-size: 30px;
+  color: #ff9a84;
+}
+
+.game-over button {
+  padding: 9px 18px;
+  font: inherit;
+  color: #fff;
+  background: #5a221a;
+  border: 1px solid #b5553f;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+#debug-layer {
+  z-index: 8;
+}
+
+#modal-layer {
+  position: relative;
+  z-index: 20;
+}
+
+.debug-panel.docked {
+  top: auto;
+  left: auto;
+  right: 16px;
+  bottom: 12px;
+  width: auto;
+}
+
+.debug-panel.docked .flight-only,
+.debug-panel.docked .debug-stats,
+.debug-panel.docked .debug-log {
+  display: none;
 }

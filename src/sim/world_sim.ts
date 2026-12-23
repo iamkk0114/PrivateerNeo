@@ -3,10 +3,12 @@ import {
   bounceShip,
   collisionDamage,
   shipCollisionRadius,
+  shipVsBox,
   shipVsSphere,
   type ShipContact,
 } from './collision.ts';
 import { addCargo, pickCargoWorth, removeCargo, totalCargo } from './cargo.ts';
+import type { Obstacle } from './autopilot.ts';
 import type { DataDB } from './data_db.ts';
 import {
   addVec3,
@@ -15,6 +17,7 @@ import {
   inverseRotateVec3ByQuat,
   lengthVec3,
   normalizeVec3,
+  quatIdentity,
   quatLookDirection,
   scaleVec3,
   segmentHitShipOBB,
@@ -25,7 +28,14 @@ import { PirateAi, type PirateContext } from './pirate_ai.ts';
 import { SeededRng } from './rng.ts';
 import type { ShipInstance } from './ship_instance.ts';
 import { ShipSim, type FiredProjectileSpec, type HitFeedback } from './ship_sim.ts';
-import type { CompartmentId, NavPointConfig, ShipControlInput, Vec3 } from './types.ts';
+import { StationControl, type PilotState } from './station_control.ts';
+import {
+  IDLE_INPUT,
+  type CompartmentId,
+  type NavPointConfig,
+  type ShipControlInput,
+  type Vec3,
+} from './types.ts';
 import type { CargoContainer, EmitEvent, WorldEvent } from './world_types.ts';
 
 export interface ActiveProjectile extends FiredProjectileSpec {
@@ -82,8 +92,11 @@ export class WorldSim {
   /** 最近的通訊與系統訊息，新的在前 */
   public events: WorldEvent[] = [];
   public simTimeS = 0;
+  /** 測試場沒有太空站時為 null */
+  public readonly station: StationControl | null;
   public targetOrbitEnabled = true;
 
+  private readonly disposeReload: () => void;
   private nextProjectileId = 1;
   private nextTargetId = 1;
   private nextExplosionId = 1;
@@ -103,7 +116,11 @@ export class WorldSim {
   private collisionTimes = new Map<string, number>();
   private targetOrbits = new Map<string, TargetOrbitState>();
 
-  constructor(db: DataDB, seed = 42, playerInstance?: ShipInstance) {
+  /**
+   * pilot 有給時代表正式遊玩：放入太空站、漂流貨櫃，玩家從太空站外的出發點起飛。
+   * 不給時是空曠的測試場，玩家在原點。
+   */
+  constructor(db: DataDB, seed = 42, playerInstance?: ShipInstance, pilot?: PilotState) {
     this.db = db;
     this.rng = new SeededRng(seed);
     this.player = new ShipSim(db, 'player', 'hauler_starter', true, playerInstance);
@@ -111,13 +128,57 @@ export class WorldSim {
     this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
     this.encounterInS = this.rng.range(...db.getEncounters().first_delay_s);
 
-    db.onReload(() => {
+    this.station = pilot ? new StationControl(db, pilot, this.emit) : null;
+    if (this.station) {
+      this.placeAtLaunchPoint(this.station);
+      this.spawnDriftCargo();
+    }
+
+    this.disposeReload = db.onReload(() => {
       this.player.applyData(false);
       for (const target of this.targets) {
         target.applyData(false);
       }
       this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
     });
+  }
+
+  /** 進站或重來時呼叫：不再接收熱重載通知 */
+  dispose(): void {
+    this.disposeReload();
+  }
+
+  private placeAtLaunchPoint(station: StationControl): void {
+    const cfg = this.db.getStation();
+    const p = this.player;
+    p.position = addVec3(station.position, cfg.launch_point_m);
+    p.rotation = quatLookDirection(subVec3(p.position, addVec3(station.position, cfg.dock_port_m)));
+    p.speedMps = cfg.launch_speed_mps;
+    p.throttle = cfg.launch_speed_mps / p.getMaxSpeedMps();
+    p.velocity = scaleVec3(getForward(p.rotation), p.speedMps);
+    // 起飛後預設指向最近的非太空站導航點
+    const navs = this.db.getSystem().nav_points;
+    this.navIndex = Math.max(0, navs.findIndex((n) => n.id !== cfg.nav_id));
+  }
+
+  /** 漂流貨櫃區的無主貨櫃，每次起飛重新補充 */
+  private spawnDriftCargo(): void {
+    const { drift_cargo: cfg, nav_points: navs } = this.db.getSystem();
+    const nav = navs.find((n) => n.id === cfg.nav_id);
+    if (!nav) return;
+    const count = this.rng.int(...cfg.containers);
+    for (let i = 0; i < count; i++) {
+      const dir = normalizeVec3(
+        vec3(this.rng.range(-1, 1), this.rng.range(-0.5, 0.5), this.rng.range(-1, 1)),
+      );
+      const pos = addVec3(nav.position_m, scaleVec3(dir, this.rng.range(...cfg.radius_m)));
+      this.spawnContainer(this.rng.weighted(cfg.table).commodity, pos, vec3(), 0, null);
+    }
+  }
+
+  /** 按下對接鍵 */
+  requestDock(): void {
+    this.station?.requestDock(this.player);
   }
 
   /** 在玩家船頭前方 distanceM 公尺處（預設讀 target_practice.json）生成一艘海盜靶船（對應 stage0_plan 3-5，按 T 觸發） */
@@ -170,7 +231,12 @@ export class WorldSim {
         vec3(this.rng.range(-1, 1), this.rng.range(-0.4, 0.4), this.rng.range(-1, 1)),
       ),
     );
-    const base = addVec3(this.player.position, scaleVec3(dir, this.rng.range(...cfg.spawn_distance_m)));
+    let base = addVec3(this.player.position, scaleVec3(dir, this.rng.range(...cfg.spawn_distance_m)));
+    if (this.station?.isInSafeZone(base)) {
+      // 不在太空站安全區內生成：改到玩家背向太空站的那一側
+      const outward = normalizeVec3(subVec3(this.player.position, this.station.position));
+      base = addVec3(this.player.position, scaleVec3(outward, cfg.spawn_distance_m[0]));
+    }
     for (let i = 0; i < n; i++) {
       const ship = new ShipSim(this.db, `pirate_${this.nextTargetId++}`, 'pirate_basic', false);
       ship.position = addVec3(base, vec3(i * 160, i * 40, 0));
@@ -381,10 +447,19 @@ export class WorldSim {
       rng: this.rng,
       player: this.player,
       containers: this.containers,
-      obstacles: this.asteroids,
+      obstacles: this.obstacles(),
       playerSignature: this.getPlayerSignature(),
       emit: this.emit,
     };
+  }
+
+  /** 自動駕駛要避開的東西：小行星，以及用一個大球代表的太空站 */
+  obstacles(): Obstacle[] {
+    if (!this.station) return this.asteroids;
+    return [
+      ...this.asteroids,
+      { position: this.station.position, radiusM: this.station.getOuterRadiusM() },
+    ];
   }
 
   /** 海盜決策、飛行與開火；躍遷完成或離開後移除 */
@@ -446,6 +521,7 @@ export class WorldSim {
   /** 遭遇計時：附近沒有海盜時才前進，時間到就生成一組 */
   private updateEncounters(dt: number): void {
     if (this.pirates.size > 0 || !this.player.alive) return;
+    if (this.station?.docking || this.station?.isInSafeZone(this.player.position)) return;
     this.encounterInS -= dt;
     if (this.encounterInS > 0) return;
     this.encounterInS = this.rng.range(...this.db.getEncounters().next_delay_s);
@@ -501,7 +577,12 @@ export class WorldSim {
 
     // 1. 更新玩家船與開火
     const phaseBefore = this.player.jumpPhase;
-    this.addProjectiles(this.player.step(dt, playerInput));
+    const docking = this.station?.docking != null;
+    this.addProjectiles(this.player.step(dt, docking ? IDLE_INPUT : playerInput, docking));
+    if (this.player.alive) {
+      this.station?.guide(dt, this.player);
+      this.station?.update(dt, this.player, this.getHostiles().length > 0);
+    }
     if (phaseBefore === 'charging' && this.player.jumpPhase === 'ready') {
       this.emit('alert', 'SYS_JUMP_READY', { seconds: this.db.getPower().jump_charge.hold_s });
     } else if (phaseBefore === 'ready' && this.player.jumpPhase === 'idle') {
@@ -571,6 +652,21 @@ export class WorldSim {
   }
 
   private projectileHitsObstacle(proj: ActiveProjectile): boolean {
+    const station = this.station;
+    if (station) {
+      const hitsPart = this.db
+        .getStation()
+        .parts.some((part) =>
+          segmentHitShipOBB(
+            proj.prevPosition,
+            proj.position,
+            addVec3(station.position, part.center_m),
+            quatIdentity(),
+            part.half_m,
+          ),
+        );
+      if (hitsPart) return true;
+    }
     return this.asteroids.some((a) =>
       segmentHitsSphere(proj.prevPosition, proj.position, a.position, a.radiusM),
     );
@@ -630,18 +726,29 @@ export class WorldSim {
         const contact = shipVsSphere(ship, a.position, a.radiusM);
         if (contact) this.hitStaticBody(ship, contact, `asteroid_${idx}`);
       });
+      this.collideWithStation(ship);
       for (let j = i + 1; j < ships.length; j++) {
         this.collideShips(ship, ships[j]);
       }
     }
   }
 
-  /** 撞上固定物（小行星、太空站）：對方質量視為無限大，自己承受全部傷害。回傳撞擊速度 */
-  private hitStaticBody(ship: ShipSim, contact: ShipContact, bodyId: string): number {
+  /** 太空站不受損；玩家對接中關閉碰撞，平常撞太快會被罰款 */
+  private collideWithStation(ship: ShipSim): void {
+    const station = this.station;
+    if (!station || (ship.isPlayer && station.docking)) return;
+    if (station.distanceTo(ship.position) > station.getOuterRadiusM() + 50) return;
+    for (const part of this.db.getStation().parts) {
+      const contact = shipVsBox(ship, addVec3(station.position, part.center_m), part.half_m);
+      if (contact && this.hitStaticBody(ship, contact, 'station') && ship.isPlayer) station.reportRam();
+    }
+  }
+
+  /** 撞上固定物：對方質量視為無限大，自己承受全部傷害。回傳這次有沒有造成傷害 */
+  private hitStaticBody(ship: ShipSim, contact: ShipContact, bodyId: string): boolean {
     const cfg = this.db.getCollision();
     const closing = bounceShip(ship, contact, vec3(), 1, cfg.restitution);
-    this.damageByCollision(ship, contact, closing, 1, bodyId);
-    return closing;
+    return this.damageByCollision(ship, contact, closing, 1, bodyId);
   }
 
   private collideShips(a: ShipSim, b: ShipSim): void {
@@ -671,15 +778,16 @@ export class WorldSim {
     closingMps: number,
     massRatio: number,
     otherId: string,
-  ): void {
+  ): boolean {
     const cfg = this.db.getCollision();
     const damage = collisionDamage(cfg, closingMps, massRatio);
-    if (damage <= 0) return;
+    if (damage <= 0) return false;
     const pairKey = `${ship.id}|${otherId}`;
     const last = this.collisionTimes.get(pairKey) ?? -Infinity;
-    if (this.simTimeS - last < cfg.repeat_cooldown_s) return;
+    if (this.simTimeS - last < cfg.repeat_cooldown_s) return false;
     this.collisionTimes.set(pairKey, this.simTimeS);
     const feedback = ship.receiveCollision(damage, cfg.shield_absorb_ratio, contact.compartment);
     this.recordHit(ship, contact.point, feedback);
+    return true;
   }
 }

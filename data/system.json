@@ -6,6 +6,19 @@
     { "id": "drift_field", "name_key": "NAV_DRIFT_FIELD", "position_m": { "x": 0, "y": 600, "z": -12000 }, "arrival_distance_m": 600 },
     { "id": "relay_buoy", "name_key": "NAV_RELAY_BUOY", "position_m": { "x": 10500, "y": -400, "z": -5500 }, "arrival_distance_m": 600 }
   ],
+  "drift_cargo": {
+    "_comment": "漂流貨櫃區每次起飛時補充的無主貨櫃。GDD 沒規定，暫定：只有一座太空站時，讓飛到導航點有收穫。",
+    "nav_id": "drift_field",
+    "containers": [4, 6],
+    "radius_m": [90, 320],
+    "table": [
+      { "commodity": "food", "weight": 4 },
+      { "commodity": "medical", "weight": 3 },
+      { "commodity": "iron_ore", "weight": 3 },
+      { "commodity": "copper", "weight": 1 },
+      { "commodity": "electronics", "weight": 1 }
+    ]
+  },
   "asteroid_fields": [
     {
       "_comment": "漂流貨櫃區外圍的小行星。seed 固定，每次位置一樣。clear_radius_m 內不生成，避免壓在導航點上。",

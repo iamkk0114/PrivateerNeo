@@ -331,8 +331,8 @@ export class ShipSim {
     }
   }
 
-  /** 單步更新（固定 dt），回傳本幀射出的投射物清單 */
-  step(dt: number, input: ShipControlInput): FiredProjectileSpec[] {
+  /** 單步更新（固定 dt），回傳本幀射出的投射物清單。guided 時只跑電力與護盾，飛行由太空站接管 */
+  step(dt: number, input: ShipControlInput, guided = false): FiredProjectileSpec[] {
     if (!this.alive) return [];
 
     if (input.toggleFlightAssistJustPressed) {
@@ -367,6 +367,10 @@ export class ShipSim {
     const enginePerf =
       powerCfg.engine_min_performance_ratio +
       (1 - powerCfg.engine_min_performance_ratio) * supply.engine;
+    if (guided) {
+      this.throttle = 0;
+      return [];
+    }
     const maneuver = this.loadClass.maneuver_mult * enginePerf;
     const accel =
       this.flight.accel_mps2 * maneuver * (this.afterburnerActive ? this.abAccelMult : 1);

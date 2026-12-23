@@ -10,6 +10,8 @@ import type {
   LoadClassConfig,
   PowerConfig,
   ShipConfig,
+  StartConfig,
+  StationConfig,
   SystemConfig,
   TargetPracticeConfig,
   WeaponConfig,
@@ -112,6 +114,14 @@ export class DataDB {
 
   getEncounters(): EncounterConfig {
     return this.bundle.encounters;
+  }
+
+  getStation(): StationConfig {
+    return this.bundle.station;
+  }
+
+  getStart(): StartConfig {
+    return this.bundle.start;
   }
 
   getLoadClasses(): LoadClassConfig[] {

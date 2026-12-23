@@ -254,6 +254,38 @@ export interface SystemConfig {
   jump_arrival_speed_mps: number;
   nav_points: NavPointConfig[];
   asteroid_fields: AsteroidFieldConfig[];
+  drift_cargo: {
+    nav_id: string;
+    containers: [number, number];
+    radius_m: [number, number];
+    table: Array<{ commodity: string; weight: number }>;
+  };
+}
+
+export interface StationConfig {
+  nav_id: string;
+  safe_radius_m: number;
+  hail_radius_m: number;
+  combat_dock_radius_m: number;
+  dock_duration_s: number;
+  dock_max_speed_mps: number;
+  dock_port_m: Vec3;
+  launch_point_m: Vec3;
+  launch_speed_mps: number;
+  refuse_countdown_s: number;
+  ram_fine_cr: number;
+  ram_violations_to_wanted: number;
+  wanted_clear_fine_cr: number;
+  repair_price_ratio: number;
+  days_per_landing: number;
+  days_per_battle: number;
+  parts: Array<{ center_m: Vec3; half_m: Vec3 }>;
+}
+
+export interface StartConfig {
+  ship_id: string;
+  money_cr: number;
+  cargo: Record<string, number>;
 }
 
 /** 練習用靶船的生成與繞圈巡航數值 */
@@ -279,6 +311,8 @@ export interface GameDataBundle {
   commodities: CommoditiesConfig;
   behaviors: Record<string, BehaviorTable>;
   encounters: EncounterConfig;
+  station: StationConfig;
+  start: StartConfig;
   load_classes: { classes: LoadClassConfig[] };
   strings: Record<string, string>;
 }

@@ -125,7 +125,7 @@ export class HudView {
       </div>
 
       <div class="controls-hint">
-        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · F 火力群組 · Z 能量模式 · X 護盾 · Shift 後燃器 · C 輔助 · V 切換視角 · Esc 按鍵/手把設定
+        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · Z 能量模式 · X 護盾 · Shift 後燃器 · J 躍遷 · N 導航點 · G 降落 · V 視角 · Esc 全部按鍵
       </div>
     `;
 
@@ -153,6 +153,14 @@ export class HudView {
     this.leftMfd = new MfdPanel(this.root, 'left', LEFT_PAGES, 'M 切換頁面', onCommand);
     this.rightMfd = new MfdPanel(this.root, 'right', RIGHT_PAGES, ', 切換頁面', onCommand);
     this.radar = new RadarCanvas(this.root.querySelector('#hud-radar-canvas') as HTMLCanvasElement);
+  }
+
+  /** 每次起飛前清掉上一趟的畫面狀態 */
+  reset(): void {
+    this.wasHailing = false;
+    this.prevProjectileCount = 0;
+    this.leftMfd.show('ship');
+    this.rightMfd.show('nav');
   }
 
   update(
@@ -279,6 +287,17 @@ export class HudView {
       lines.push(bar('躍遷充能（J 取消）', p.jumpChargeE / p.getJumpRequiredE()));
     } else if (p.jumpPhase === 'ready') {
       lines.push(bar('躍遷就緒，按 J 啟動', p.jumpReadyLeftS / world.db.getPower().jump_charge.hold_s));
+    }
+    const { station } = world;
+    if (station?.docking) {
+      lines.push(bar('自動對接中', station.docking.elapsedS / station.docking.durationS));
+    } else if (station?.showOffer) {
+      lines.push('<div class="status-bar">按 G 降落</div>');
+    } else if (station?.refuseLeftS != null) {
+      const left = Math.ceil(station.refuseLeftS);
+      lines.push(
+        `<div class="status-bar">拒絕降落（通緝犯）。${left > 0 ? `${left} 秒內離開，或` : ''}按 P 繳清罰款</div>`,
+      );
     }
     if (world.disengageS > 0) {
       lines.push(bar('脫離中', world.disengageS / world.db.getEncounters().disengage_hold_s));
