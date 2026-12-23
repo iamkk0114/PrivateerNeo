@@ -25,7 +25,7 @@ import { PirateAi, type PirateContext } from './pirate_ai.ts';
 import { SeededRng } from './rng.ts';
 import type { ShipInstance } from './ship_instance.ts';
 import { ShipSim, type FiredProjectileSpec, type HitFeedback } from './ship_sim.ts';
-import type { ShipControlInput, Vec3, CompartmentId } from './types.ts';
+import type { CompartmentId, NavPointConfig, ShipControlInput, Vec3 } from './types.ts';
 import type { CargoContainer, EmitEvent, WorldEvent } from './world_types.ts';
 
 export interface ActiveProjectile extends FiredProjectileSpec {
@@ -90,6 +90,13 @@ export class WorldSim {
   private nextHitId = 1;
   private nextEventId = 1;
   private nextContainerId = 1;
+  /** 選定的導航點（system.json 的索引） */
+  public navIndex = 0;
+  /** 打過幾場戰鬥（遊戲日曆每場 +0.5 天） */
+  public battleCount = 0;
+  /** 與所有敵人保持在脫離距離外的秒數 */
+  public disengageS = 0;
+  private inCombat = false;
   private encounterCount = 0;
   private encounterInS = 0;
   /** 同一對物體上次計算碰撞傷害的時間，避免連續扣血 */
@@ -180,6 +187,107 @@ export class WorldSim {
       this.pirates.set(ship.id, new PirateAi(this.db, ship));
     }
     this.emit('alert', 'SYS_CONTACT', { count: n });
+  }
+
+  getSelectedNav(): NavPointConfig {
+    const navs = this.db.getSystem().nav_points;
+    return navs[this.navIndex % navs.length];
+  }
+
+  cycleNav(): void {
+    this.navIndex = (this.navIndex + 1) % this.db.getSystem().nav_points.length;
+  }
+
+  selectNav(id: string): void {
+    const i = this.db.getSystem().nav_points.findIndex((n) => n.id === id);
+    if (i >= 0) this.navIndex = i;
+  }
+
+  /** 躍遷鍵：閒置時開始充能、充能中取消、就緒時啟動（GDD 第三章 5-4） */
+  pressJump(): void {
+    const p = this.player;
+    if (p.jumpPhase === 'charging') {
+      p.cancelJump();
+      this.emit('system', 'SYS_JUMP_CANCELLED');
+    } else if (p.jumpPhase === 'ready') {
+      this.executeEmergencyJump();
+    } else if (this.getHostiles().length === 0) {
+      this.emit('system', 'SYS_JUMP_NOT_NEEDED');
+    } else if (!p.startJumpCharge()) {
+      this.emit('alert', 'SYS_JUMP_OVERLOAD');
+    } else {
+      this.emit('system', 'SYS_JUMP_CHARGING', { energy: Math.round(p.getJumpRequiredE()) });
+    }
+  }
+
+  /** 跳到最近、且離這裡夠遠的導航點；都不夠遠時選最遠的 */
+  private executeEmergencyJump(): void {
+    const minDist = this.db.getEncounters().disengage_distance_m;
+    const p = this.player;
+    const options = this.db
+      .getSystem()
+      .nav_points.map((nav) => ({ nav, dist: lengthVec3(subVec3(nav.position_m, p.position)) }))
+      .sort((a, b) => a.dist - b.dist);
+    const { nav } = options.find((o) => o.dist >= minDist) ?? options[options.length - 1];
+
+    p.cancelJump();
+    p.position = this.findArrivalPoint(nav);
+    p.rotation = quatLookDirection(subVec3(nav.position_m, p.position));
+    p.throttle = 0;
+    p.speedMps = this.db.getSystem().jump_arrival_speed_mps;
+    p.velocity = scaleVec3(getForward(p.rotation), p.speedMps);
+    this.projectiles = [];
+    this.emit('system', 'SYS_JUMP_DONE', { name: this.db.text(nav.name_key) });
+    this.leaveCombat();
+  }
+
+  /** 導航點周圍的隨機抵達位置，避開小行星 */
+  private findArrivalPoint(nav: NavPointConfig): Vec3 {
+    let candidate = nav.position_m;
+    for (let i = 0; i < 40; i++) {
+      const dir = normalizeVec3(
+        vec3(this.rng.range(-1, 1), this.rng.range(-0.3, 0.3), this.rng.range(-1, 1)),
+      );
+      candidate = addVec3(nav.position_m, scaleVec3(dir, nav.arrival_distance_m));
+      const spot = candidate;
+      if (!this.asteroids.some((a) => lengthVec3(subVec3(a.position, spot)) < a.radiusM + 80)) break;
+    }
+    return candidate;
+  }
+
+  /** 所有脫離方式共用的收尾：敵人留在原地、不再追來 */
+  private leaveCombat(): void {
+    for (const id of [...this.pirates.keys()]) this.removeShip(id);
+    this.disengageS = 0;
+    this.finishCombat();
+  }
+
+  private finishCombat(): void {
+    if (!this.inCombat) return;
+    this.inCombat = false;
+    this.battleCount++;
+    if (this.player.jumpPhase !== 'idle') this.player.cancelJump();
+  }
+
+  /** 速度脫離判定與戰鬥開始／結束（GDD 第二章第 4 節） */
+  private updateCombatState(dt: number): void {
+    const cfg = this.db.getEncounters();
+    const hostiles = this.getHostiles();
+    if (hostiles.length === 0) {
+      this.disengageS = 0;
+      if (this.inCombat) this.emit('system', 'SYS_COMBAT_END');
+      this.finishCombat();
+      return;
+    }
+    this.inCombat = true;
+    const nearest = Math.min(
+      ...hostiles.map((ai) => lengthVec3(subVec3(ai.ship.position, this.player.position))),
+    );
+    this.disengageS = nearest > cfg.disengage_distance_m ? this.disengageS + dt : 0;
+    if (this.disengageS >= cfg.disengage_hold_s) {
+      this.emit('system', 'SYS_ESCAPED', { km: cfg.disengage_distance_m / 1000 });
+      this.leaveCombat();
+    }
   }
 
   /** 正在勒索玩家的海盜（有多艘時取剩餘時間最短的） */
@@ -392,7 +500,13 @@ export class WorldSim {
     this.simTimeS += dt;
 
     // 1. 更新玩家船與開火
+    const phaseBefore = this.player.jumpPhase;
     this.addProjectiles(this.player.step(dt, playerInput));
+    if (phaseBefore === 'charging' && this.player.jumpPhase === 'ready') {
+      this.emit('alert', 'SYS_JUMP_READY', { seconds: this.db.getPower().jump_charge.hold_s });
+    } else if (phaseBefore === 'ready' && this.player.jumpPhase === 'idle') {
+      this.emit('system', 'SYS_JUMP_LOST');
+    }
 
     // 2. 更新海盜與練習靶船（護盾回充 ＋ 繞圈巡航）
     this.updateEncounters(dt);
@@ -435,6 +549,7 @@ export class WorldSim {
       exp.ageS += dt;
     }
     this.explosions = this.explosions.filter((e) => e.ageS < e.durationS);
+    this.updateCombatState(dt);
   }
 
   private aliveShips(): ShipSim[] {

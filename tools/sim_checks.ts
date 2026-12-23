@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { addCargo, countContainers } from '../src/sim/cargo.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
+import { addVec3, lengthVec3, subVec3 } from '../src/sim/math.ts';
 import type { PirateAi } from '../src/sim/pirate_ai.ts';
 import { createShipInstance, getLoadRatio } from '../src/sim/ship_instance.ts';
 import { ShipSim } from '../src/sim/ship_sim.ts';
@@ -179,6 +180,49 @@ check('同伴被擊毀：剩下的海盜逃跑', () => {
   a.ship.receiveCollision(9999, 0, 'front');
   world.reportDestroyed(a.ship);
   assert.equal(b.state, 'flee');
+});
+
+console.log('[脫離戰鬥]');
+check('緊急躍遷：輕載 640 E、約 8 秒充滿，啟動後抵達別的導航點且戰鬥結束', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+  world.pressJump();
+  const start = world.simTimeS;
+  near(world.player.getJumpRequiredE(), 640, 0.1, '所需能量');
+  runUntil(world, 20, () => world.player.jumpPhase === 'ready');
+  near(world.simTimeS - start, 8, 0.2, '充能時間');
+  const before = world.player.position;
+  world.pressJump();
+  assert.ok(lengthVec3(subVec3(world.player.position, before)) > 5000);
+  assert.equal(world.pirates.size, 0);
+  assert.equal(world.battleCount, 1);
+});
+check('躍遷充滿後 5 秒沒按就散失；沒有敵人時不能預充', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+  world.pressJump();
+  runUntil(world, 20, () => world.player.jumpPhase === 'ready');
+  runUntil(world, 5.2, () => world.player.jumpPhase === 'idle');
+  const quiet = new WorldSim(db, 1);
+  quiet.pressJump();
+  assert.equal(quiet.player.jumpPhase, 'idle');
+});
+check('速度脫離：距離超過 8,000 m 並維持 5 秒', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+  world.player.position = addVec3(ai.ship.position, { x: 0, y: 13000, z: 0 });
+  for (let t = 0; t < 4.5; t += DT) world.step(DT, IDLE_INPUT);
+  assert.equal(world.pirates.size, 1, '還不到 5 秒');
+  runUntil(world, 1, () => world.pirates.size === 0);
+});
+check('超載時無法躍遷', () => {
+  const { world, ai } = pirateWorld(0);
+  runUntil(world, 60, () => ai.state === 'attack');
+  addCargo(db, world.player.instance, 'iron_ore', 30);
+  world.player.refreshLoad();
+  world.pressJump();
+  assert.equal(world.player.loadClass.id, 'overload');
+  assert.equal(world.player.jumpPhase, 'idle');
 });
 
 console.log(`\n全部通過：${passed} 項`);

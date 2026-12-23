@@ -12,7 +12,7 @@ import { loadDbFromDisk } from './load_data.ts';
 const DT = 1 / 60;
 const TRIALS = 40;
 
-type Tactic = 'fight' | 'comply' | 'flee' | 'flee_afterburner';
+type Tactic = 'fight' | 'comply' | 'flee' | 'flee_afterburner' | 'flee_jump';
 
 function makeWorld(db: DataDB, seed: number, weapon: string, afterburner: boolean): WorldSim {
   const instance = createShipInstance(db, 'hauler_starter');
@@ -45,7 +45,11 @@ function run(db: DataDB, tactic: Tactic, weapon: string, pirates: number): void 
       const attacking = [...world.pirates.values()].some((a) => a.state === 'attack' || a.state === 'break_off');
       if (world.getHailingPirate()) {
         if (tactic === 'comply') world.complyWithHail();
-        else if (world.getNearestTarget()!.distanceM < 900) world.refuseHail();
+        else if (world.getNearestTarget()!.distanceM < 450) world.refuseHail();
+      }
+      if (tactic === 'flee_jump' && attacking && world.player.jumpPhase !== 'charging') {
+        world.player.power.priorityMode = 'maneuver';
+        world.pressJump();
       }
       const input =
         tactic === 'fight' && firstHitS < 0 && !attacking
@@ -68,7 +72,7 @@ function run(db: DataDB, tactic: Tactic, weapon: string, pirates: number): void 
         else playerHits++;
       }
     }
-    const key = !world.player.alive ? '玩家陣亡' : world.pirates.size > 0 ? '超時' : (world.events.find((e) => ['SYS_PIRATE_DESTROYED', 'SYS_PIRATE_JUMPED', 'PIRATE_GIVE_UP', 'PIRATE_ACCEPT', 'SYS_ESCAPED'].includes(e.key))?.key ?? '其他');
+    const key = !world.player.alive ? '玩家陣亡' : world.pirates.size > 0 ? '超時' : (world.events.find((e) => ['SYS_PIRATE_DESTROYED', 'SYS_PIRATE_JUMPED', 'PIRATE_GIVE_UP', 'PIRATE_ACCEPT', 'SYS_ESCAPED', 'SYS_JUMP_DONE'].includes(e.key))?.key ?? '其他');
     outcomes[key] = (outcomes[key] ?? 0) + 1;
     if (firstHitS >= 0) combatS += t - firstHitS;
     const { armor, armorMax } = world.player;
@@ -88,6 +92,7 @@ const SCENARIOS: Array<[Tactic, string, number]> = [
   ['comply', 'laser_t1', 1],
   ['flee', 'laser_t1', 1],
   ['flee_afterburner', 'laser_t1', 1],
+  ['flee_jump', 'laser_t1', 1],
 ];
 
 const db = await loadDbFromDisk();

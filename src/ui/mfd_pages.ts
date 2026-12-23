@@ -1,4 +1,5 @@
 import { cargoValueCr, getFreeContainers, totalCargo } from '../sim/cargo.ts';
+import { lengthVec3, subVec3 } from '../sim/math.ts';
 import { POWER_CHANNELS } from '../sim/power_system.ts';
 import { getLoadRatio } from '../sim/ship_instance.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
@@ -130,6 +131,20 @@ function commsPage(world: WorldSim): string {
   return hail + (log || (hail ? '' : '<div class="hud-muted">沒有通訊</div>'));
 }
 
+function navPage(world: WorldSim): string {
+  const db = world.db;
+  const selected = world.getSelectedNav().id;
+  const rows = db
+    .getSystem()
+    .nav_points.map((n) => {
+      const km = lengthVec3(subVec3(n.position_m, world.player.position)) / 1000;
+      return `<div class="nav-row ${n.id === selected ? 'active' : ''}" data-command="nav:${n.id}">
+        <span>${db.text(n.name_key)}</span><span>${km.toFixed(1)} km</span></div>`;
+    })
+    .join('');
+  return `${rows}<div class="hud-muted">N 切換導航點</div>`;
+}
+
 /** 數字加上千分位，方便閱讀金額 */
 export function formatParams(
   params: Record<string, string | number>,
@@ -149,4 +164,5 @@ export const LEFT_PAGES: MfdPage[] = [
 export const RIGHT_PAGES: MfdPage[] = [
   { id: 'target', title: '目標', render: targetPage },
   { id: 'comms', title: '通訊', render: commsPage },
+  { id: 'nav', title: '導航', render: navPage },
 ];

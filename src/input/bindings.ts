@@ -19,6 +19,8 @@ export type ActionId =
   | 'toggle_camera_view'
   | 'cycle_priority_mode'
   | 'toggle_shield'
+  | 'jump_drive'
+  | 'cycle_nav'
   | 'comply_hail'
   | 'refuse_hail'
   | 'jettison_cargo'
@@ -68,6 +70,8 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'toggle_camera_view', label: '切換視角（駕駛艙／後方）' },
   { id: 'cycle_priority_mode', label: '循環能量優先模式' },
   { id: 'toggle_shield', label: '開關護盾回充' },
+  { id: 'jump_drive', label: '緊急躍遷（充能／取消／啟動）' },
+  { id: 'cycle_nav', label: '切換導航點' },
   { id: 'comply_hail', label: '答應勒索（交貨）' },
   { id: 'refuse_hail', label: '拒絕勒索' },
   { id: 'jettison_cargo', label: '拋棄一櫃貨物' },
@@ -107,6 +111,8 @@ export function createDefaultBindings(): InputBindings {
       toggle_camera_view: { keyboard: 'KeyV', gamepadButton: 11 }, // R3
       cycle_priority_mode: { keyboard: 'KeyZ', gamepadButton: 12 }, // D-Pad ↑
       toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
+      jump_drive: { keyboard: 'KeyJ', gamepadButton: 14 }, // D-Pad ←
+      cycle_nav: { keyboard: 'KeyN', gamepadButton: 15 }, // D-Pad →
       comply_hail: { keyboard: 'KeyY', gamepadButton: null },
       refuse_hail: { keyboard: 'KeyU', gamepadButton: null },
       jettison_cargo: { keyboard: 'KeyB', gamepadButton: null },

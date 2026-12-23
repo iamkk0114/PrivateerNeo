@@ -1,5 +1,6 @@
 {
   "_comment": "垂直切片用的單一星系。座標單位公尺，太空站在原點。GDD 只規定 1 個星系、1 座太空站，導航點位置與小行星分布為暫定。",
+  "jump_arrival_speed_mps": 80,
   "nav_points": [
     { "id": "station", "name_key": "NAV_STATION", "position_m": { "x": 0, "y": 0, "z": 0 }, "arrival_distance_m": 2000 },
     { "id": "drift_field", "name_key": "NAV_DRIFT_FIELD", "position_m": { "x": 0, "y": 600, "z": -12000 }, "arrival_distance_m": 600 },

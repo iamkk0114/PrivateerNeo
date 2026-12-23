@@ -251,6 +251,7 @@ export interface AsteroidFieldConfig {
 }
 
 export interface SystemConfig {
+  jump_arrival_speed_mps: number;
   nav_points: NavPointConfig[];
   asteroid_fields: AsteroidFieldConfig[];
 }

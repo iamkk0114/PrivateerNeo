@@ -34,8 +34,8 @@
     "afterburner_min_distance_m": 1500,
     "afterburner_start_ratio": 0.6,
     "afterburner_stop_ratio": 0.15,
-    "give_up_distance_m": 1600,
-    "give_up_s": 10,
+    "give_up_distance_m": 1150,
+    "give_up_s": 14,
     "flee_jump_delay_s": 5
   }
 }

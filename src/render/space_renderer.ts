@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { DEG_TO_RAD, inverseRotateVec3ByQuat, subVec3 } from '../sim/math.ts';
 import { SeededRng } from '../sim/rng.ts';
+import type { Vec3 } from '../sim/types.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { createNebulaSkybox, type NebulaSkyboxBundle } from './nebula_skybox.ts';
@@ -571,6 +572,28 @@ export class SpaceRenderer {
     return {
       xPct: (aimPoint.x * 0.5 + 0.5) * 100,
       yPct: (-aimPoint.y * 0.5 + 0.5) * 100,
+    };
+  }
+
+  /** 任意世界座標在螢幕上的位置；在畫面外時收到邊緣（導航點標示用） */
+  projectMarker(world: WorldSim, pos: Vec3): { xPct: number; yPct: number; onScreen: boolean } {
+    const rel = new THREE.Vector3(
+      pos.x - world.player.position.x,
+      pos.y - world.player.position.y,
+      pos.z - world.player.position.z,
+    );
+    const cam = rel.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    const ndc = rel.project(this.camera);
+    const xPct = (ndc.x * 0.5 + 0.5) * 100;
+    const yPct = (-ndc.y * 0.5 + 0.5) * 100;
+    if (cam.z < -0.5 && xPct > 3 && xPct < 97 && yPct > 5 && yPct < 70) {
+      return { xPct, yPct, onScreen: true };
+    }
+    const len = Math.hypot(cam.x, cam.y) || 1;
+    return {
+      xPct: Math.max(4, Math.min(96, 50 + (cam.x / len) * 46)),
+      yPct: Math.max(8, Math.min(68, 40 - (cam.y / len) * 34)),
+      onScreen: false,
     };
   }
 

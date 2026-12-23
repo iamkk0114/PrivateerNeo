@@ -43,6 +43,7 @@ async function bootstrap(): Promise<void> {
     if (command === 'comply') world.complyWithHail();
     else if (command === 'refuse') world.refuseHail();
     else if (command === 'jettison') world.jettisonOne();
+    else if (command.startsWith('nav:')) world.selectNav(command.slice(4));
   };
 
   const reloadData = async (): Promise<void> => {
@@ -104,6 +105,8 @@ async function bootstrap(): Promise<void> {
     if (input.consumePressed('cycle_priority_mode')) world.player.power.cyclePriorityMode();
     if (input.consumePressed('cycle_left_mfd')) hud.leftMfd.cycle();
     if (input.consumePressed('cycle_right_mfd')) hud.rightMfd.cycle();
+    if (input.consumePressed('jump_drive')) world.pressJump();
+    if (input.consumePressed('cycle_nav')) world.cycleNav();
     if (input.consumePressed('comply_hail')) runCommand('comply');
     if (input.consumePressed('refuse_hail')) runCommand('refuse');
     if (input.consumePressed('jettison_cargo')) runCommand('jettison');
@@ -125,6 +128,7 @@ async function bootstrap(): Promise<void> {
       renderer.cameraMode,
       renderer.getAimScreenPercent(),
       renderer.getTargetOverlayState(world),
+      renderer.projectMarker(world, world.getSelectedNav().position_m),
     );
     debugPanel.update(world, fpsSmooth);
 

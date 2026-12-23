@@ -1,5 +1,6 @@
 import type { CameraMode, TargetOverlayState } from '../render/space_renderer.ts';
 import type { DataDB } from '../sim/data_db.ts';
+import { lengthVec3, subVec3 } from '../sim/math.ts';
 import { POWER_CHANNELS } from '../sim/power_system.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
@@ -58,6 +59,9 @@ export class HudView {
 
   private readonly messagesEl: HTMLElement;
   private lastMessages = '';
+  private lastStatus = '';
+  private readonly navMarkerEl: HTMLElement;
+  private readonly statusEl: HTMLElement;
   private wasHailing = false;
   private prevProjectileCount = 0;
   private flashDecay = 0;
@@ -85,6 +89,8 @@ export class HudView {
       <div class="offscreen-arrow hidden" id="hud-offscreen-arrow" aria-hidden="true">▲</div>
       <div class="lead-pip hidden" id="hud-lead-pip" aria-hidden="true"></div>
 
+      <div class="nav-marker" id="hud-nav"></div>
+      <div class="hud-status" id="hud-status"></div>
       <div class="hud-messages" id="hud-messages" role="status"></div>
 
       <!-- Layer 3：底部中控台（左：電容與武器 / 中：3D 立體雷達 / 右：航行狀態） -->
@@ -134,6 +140,8 @@ export class HudView {
     this.capText = this.root.querySelector('#hud-cap-text') as HTMLElement;
     this.speedText = this.root.querySelector('#hud-speed') as HTMLElement;
     this.weaponText = this.root.querySelector('#hud-weapon') as HTMLElement;
+    this.navMarkerEl = this.root.querySelector('#hud-nav') as HTMLElement;
+    this.statusEl = this.root.querySelector('#hud-status') as HTMLElement;
     this.messagesEl = this.root.querySelector('#hud-messages') as HTMLElement;
     this.modeBadge = this.root.querySelector('#hud-mode') as HTMLElement;
     this.shieldBadge = this.root.querySelector('#hud-shield-badge') as HTMLElement;
@@ -152,6 +160,7 @@ export class HudView {
     cameraMode: CameraMode,
     aimPos: { xPct: number; yPct: number },
     targetOverlay: TargetOverlayState,
+    navPos: { xPct: number; yPct: number; onScreen: boolean },
   ): void {
     const p = world.player;
     const weapon = p.getActiveWeapon();
@@ -242,6 +251,15 @@ export class HudView {
     // 5. 繪製 3D 立體雷達
     this.radar.render(world);
 
+    // 5-1. 導航點標示與躍遷／脫離進度
+    const nav = world.getSelectedNav();
+    const navKm = lengthVec3(subVec3(nav.position_m, p.position)) / 1000;
+    this.navMarkerEl.style.left = `${navPos.xPct.toFixed(1)}%`;
+    this.navMarkerEl.style.top = `${navPos.yPct.toFixed(1)}%`;
+    this.navMarkerEl.classList.toggle('offscreen', !navPos.onScreen);
+    this.navMarkerEl.textContent = `◇ ${db.text(nav.name_key)} ${navKm.toFixed(1)} km`;
+    this.updateStatus(world);
+
     // 6. 訊息列與左右 MFD；被勒索時自動切到通訊頁
     this.updateMessages(world);
     const hailing = world.getHailingPirate() !== null;
@@ -249,6 +267,27 @@ export class HudView {
     this.wasHailing = hailing;
     this.leftMfd.update(world);
     this.rightMfd.update(world);
+  }
+
+  /** 畫面中下方的進度條：躍遷充能與速度脫離倒數 */
+  private updateStatus(world: WorldSim): void {
+    const p = world.player;
+    const lines: string[] = [];
+    const bar = (label: string, ratio: number): string =>
+      `<div class="status-bar"><span>${label}</span><div><i style="width:${Math.round(ratio * 100)}%"></i></div></div>`;
+    if (p.jumpPhase === 'charging') {
+      lines.push(bar('躍遷充能（J 取消）', p.jumpChargeE / p.getJumpRequiredE()));
+    } else if (p.jumpPhase === 'ready') {
+      lines.push(bar('躍遷就緒，按 J 啟動', p.jumpReadyLeftS / world.db.getPower().jump_charge.hold_s));
+    }
+    if (world.disengageS > 0) {
+      lines.push(bar('脫離中', world.disengageS / world.db.getEncounters().disengage_hold_s));
+    }
+    const html = lines.join('');
+    if (html !== this.lastStatus) {
+      this.lastStatus = html;
+      this.statusEl.innerHTML = html;
+    }
   }
 
   /** 畫面上方的短暫訊息：通訊、系統與警告 */
