@@ -1,0 +1,163 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #03050a;
+  color: #d8ecff;
+  font: 14px/1.5 system-ui, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#stress-canvas {
+  display: block;
+}
+
+.st-panel {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 14px 16px;
+  background: rgb(6 12 22 / 0.88);
+  border: 1px solid #24405c;
+  border-radius: 6px;
+}
+
+.st-panel h1 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.st-live {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  color: #8fe9ff;
+}
+
+.st-desc,
+.st-env {
+  color: #93abc4;
+  font-size: 13px;
+}
+
+.st-env {
+  margin-top: 10px;
+  white-space: pre-line;
+}
+
+.st-manual {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 10px 0;
+  padding: 0;
+  border: 0;
+}
+
+/* 近看比較時收起測試項目，免得擋住左邊那架 */
+.st-compact .st-group,
+.st-compact .st-actions,
+.st-compact .st-table,
+.st-compact .st-status,
+.st-compact .st-env {
+  display: none;
+}
+
+.st-group,
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-panel button {
+  padding: 5px 11px;
+  font: inherit;
+  color: inherit;
+  background: #10233a;
+  border: 1px solid #2c4f72;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.st-panel button:hover:enabled:not([aria-pressed='true'], .st-primary) {
+  background: #1a3757;
+}
+
+.st-panel button:focus-visible {
+  outline: 2px solid #8fe9ff;
+  outline-offset: 1px;
+}
+
+.st-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.st-panel button[aria-pressed='true'],
+.st-panel button.st-primary {
+  color: #03141d;
+  background: #6fdcf5;
+  border-color: #6fdcf5;
+}
+
+.st-status {
+  min-height: 1.5em;
+  margin-top: 8px;
+}
+
+.st-table {
+  overflow-x: auto;
+}
+
+.st-table table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-table th,
+.st-table td {
+  padding: 4px 9px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #1d3349;
+}
+
+.st-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.st-table small {
+  display: block;
+  font-size: 11px;
+  color: #93abc4;
+}
+
+.st-slow b {
+  color: #ffab6b;
+}
+
+.st-labels {
+  position: fixed;
+  inset: auto 0 7vh;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.st-labels span {
+  flex: 0 0 32%;
+  text-align: center;
+  font-size: 16px;
+}

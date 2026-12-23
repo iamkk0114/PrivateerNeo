@@ -37,6 +37,12 @@ function serveAndCopyDataPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [serveAndCopyDataPlugin()],
+  build: {
+    rollupOptions: {
+      // index.html 是遊戲；stress.html 是敵機架數壓力測試頁
+      input: ['index.html', 'stress.html'].map((f) => path.resolve(__dirname, f)),
+    },
+  },
   server: {
     port: 5173,
     open: false,
