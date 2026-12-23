@@ -52,7 +52,7 @@ export class DebugPanel {
 
   update(world: WorldSim, fps: number): void {
     const p = world.player;
-    const netPower = p.power.getNetOutputEPerS();
+    const netPower = p.power.netOutputEPerS;
     const pos = p.position;
 
     this.statsEl.textContent = [

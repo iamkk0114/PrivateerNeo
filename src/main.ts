@@ -2,6 +2,7 @@ import './styles.css';
 import { InputManager } from './input/input_manager.ts';
 import { SpaceRenderer } from './render/space_renderer.ts';
 import { DataDB } from './sim/data_db.ts';
+import { loadGameData } from './sim/data_manifest.ts';
 import type { GameDataBundle } from './sim/types.ts';
 import { WorldSim } from './sim/world_sim.ts';
 import { ControlsModal } from './ui/controls_modal.ts';
@@ -11,7 +12,7 @@ import { HudView } from './ui/hud.ts';
 /** 從專案根目錄 data/ 讀取全部 JSON（加時間戳防止瀏覽器快取，支援按 R 熱重載） */
 async function fetchGameDataBundle(): Promise<GameDataBundle> {
   const bust = `?t=${Date.now()}`;
-  const load = async (path: string) => {
+  const load = async (path: string): Promise<unknown> => {
     const res = await fetch(`/data/${path}${bust}`, { cache: 'no-store' });
     if (!res.ok) {
       throw new Error(`無法讀取 /data/${path} (${res.status})`);
@@ -19,27 +20,7 @@ async function fetchGameDataBundle(): Promise<GameDataBundle> {
     return res.json();
   };
 
-  const [hauler, pirate, weapons, equipment, power, effects, targetPractice] = await Promise.all([
-    load('ships/hauler_starter.json'),
-    load('ships/pirate_basic.json'),
-    load('weapons.json'),
-    load('equipment.json'),
-    load('power.json'),
-    load('effects.json'),
-    load('target_practice.json'),
-  ]);
-
-  return {
-    ships: {
-      hauler_starter: hauler,
-      pirate_basic: pirate,
-    },
-    weapons,
-    equipment,
-    power,
-    effects,
-    target_practice: targetPractice,
-  };
+  return loadGameData(load);
 }
 
 async function bootstrap(): Promise<void> {
@@ -109,8 +90,11 @@ async function bootstrap(): Promise<void> {
     if (debugActions.spawnTargetJustPressed) spawnTarget();
     if (debugActions.toggleOrbitJustPressed) toggleOrbit();
     if (debugActions.toggleCameraJustPressed) toggleCamera();
+    if (input.consumePressed('cycle_priority_mode')) world.player.power.cyclePriorityMode();
+    if (input.consumePressed('toggle_shield')) world.player.toggleShield();
 
-    accumulator += rawDt;
+    // 開著設定視窗時暫停模擬，避免改按鍵時被打爆
+    if (!input.paused) accumulator += rawDt;
     while (accumulator >= FIXED_DT) {
       const shipInput = input.sampleShipInput();
       world.step(FIXED_DT, shipInput);

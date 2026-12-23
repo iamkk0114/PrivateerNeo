@@ -1,6 +1,25 @@
 import type { CameraMode, TargetOverlayState } from '../render/space_renderer.ts';
+import type { DataDB } from '../sim/data_db.ts';
+import { POWER_CHANNELS } from '../sim/power_system.ts';
+import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { RadarCanvas } from './radar_canvas.ts';
+
+/** 目前火力群組的一行描述：武器名稱、門數與彈藥 */
+export function describeFireGroup(ship: ShipSim, db: DataDB): string {
+  const active = ship.getActiveMounts();
+  if (active.length === 0) return db.text('FIRE_GROUP_NONE');
+  const parts = [...new Set(active.map((m) => m.weaponId))].map((id) => {
+    const same = active.filter((m) => m.weaponId === id);
+    const cfg = same[0].config;
+    const detail =
+      cfg.magazine_rounds !== undefined
+        ? `彈藥 ${same.reduce((n, m) => n + m.slot.ammo, 0)}`
+        : `${cfg.energy_per_shot_e}E/發`;
+    return `${db.text(cfg.name_key)} ×${same.length}（${detail}）`;
+  });
+  return parts.join('＋');
+}
 
 /**
  * 階段 0 現代科幻風 HUD：
@@ -21,6 +40,10 @@ export class HudView {
   private readonly capText: HTMLElement;
   private readonly speedText: HTMLElement;
   private readonly weaponText: HTMLElement;
+  private readonly modeBadge: HTMLElement;
+  private readonly shieldBadge: HTMLElement;
+  private readonly shieldText: HTMLElement;
+  private readonly supplyText: HTMLElement;
   private readonly assistBadge: HTMLElement;
   private readonly abBadge: HTMLElement;
   private readonly viewBadge: HTMLElement;
@@ -61,7 +84,12 @@ export class HudView {
           <div class="hud-label">電容 CAPACITOR</div>
           <div class="cap-bar"><div class="cap-fill" id="hud-cap-fill"></div></div>
           <div class="hud-value" id="hud-cap-text">1000 / 1000 E</div>
-          <div class="hud-sub" id="hud-weapon">小型雷射 ×2</div>
+          <div class="hud-sub" id="hud-weapon"></div>
+          <div class="hud-sub" id="hud-supply"></div>
+          <div class="hud-badges">
+            <span class="badge active" id="hud-mode"></span>
+            <span class="badge active" id="hud-shield-badge"></span>
+          </div>
         </div>
 
         <div class="radar-block">
@@ -72,6 +100,7 @@ export class HudView {
         <div class="hud-block">
           <div class="hud-label">航行 FLIGHT</div>
           <div class="hud-value" id="hud-speed">0 m/s (0%)</div>
+          <div class="hud-sub" id="hud-shield"></div>
           <div class="hud-badges">
             <span class="badge active" id="hud-assist">輔助 ON (C)</span>
             <span class="badge" id="hud-ab">後燃器 (Shift)</span>
@@ -81,7 +110,7 @@ export class HudView {
       </div>
 
       <div class="controls-hint">
-        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · F 換武器 · Shift 後燃器 · C 輔助 · V 切換視角 · Esc 按鍵/手把設定
+        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · F 火力群組 · Z 能量模式 · X 護盾 · Shift 後燃器 · C 輔助 · V 切換視角 · Esc 按鍵/手把設定
       </div>
     `;
 
@@ -96,6 +125,10 @@ export class HudView {
     this.capText = this.root.querySelector('#hud-cap-text') as HTMLElement;
     this.speedText = this.root.querySelector('#hud-speed') as HTMLElement;
     this.weaponText = this.root.querySelector('#hud-weapon') as HTMLElement;
+    this.modeBadge = this.root.querySelector('#hud-mode') as HTMLElement;
+    this.shieldBadge = this.root.querySelector('#hud-shield-badge') as HTMLElement;
+    this.shieldText = this.root.querySelector('#hud-shield') as HTMLElement;
+    this.supplyText = this.root.querySelector('#hud-supply') as HTMLElement;
     this.assistBadge = this.root.querySelector('#hud-assist') as HTMLElement;
     this.abBadge = this.root.querySelector('#hud-ab') as HTMLElement;
     this.viewBadge = this.root.querySelector('#hud-view') as HTMLElement;
@@ -140,7 +173,7 @@ export class HudView {
         this.leadPipEl.classList.remove('hidden');
         this.leadPipEl.style.left = `${targetOverlay.leadXPct.toFixed(2)}%`;
         this.leadPipEl.style.top = `${targetOverlay.leadYPct.toFixed(2)}%`;
-        this.leadPipEl.classList.toggle('ballistic', weapon.type === 'ballistic');
+        this.leadPipEl.classList.toggle('ballistic', weapon?.type === 'ballistic');
       } else {
         this.leadPipEl.classList.add('hidden');
       }
@@ -160,7 +193,7 @@ export class HudView {
       const swayRot = p.bankDeg * 0.08;
       this.cockpitFrameEl.style.transform = `translate3d(${swayX.toFixed(1)}px, 0, 0) rotate(${swayRot.toFixed(2)}deg)`;
       this.muzzleFlashEl.style.opacity = (this.flashDecay * 0.42).toFixed(2);
-      this.muzzleFlashEl.classList.toggle('ballistic', weapon.type === 'ballistic');
+      this.muzzleFlashEl.classList.toggle('ballistic', weapon?.type === 'ballistic');
     }
     this.viewBadge.textContent = isCockpit ? '駕駛艙 (V)' : '後方視角 (V)';
 
@@ -178,14 +211,22 @@ export class HudView {
     this.assistBadge.textContent = p.flightAssist ? '輔助 ON (C)' : '輔助 OFF (C)';
     this.assistBadge.classList.toggle('active', p.flightAssist);
     this.abBadge.classList.toggle('warn', p.afterburnerActive);
+    this.abBadge.textContent = p.hasAfterburner ? '後燃器 (Shift)' : '未裝後燃器';
 
-    const label = weapon.type === 'energy' ? '小型雷射 (T1)' : '小型機砲';
-    if (weapon.magazine_rounds !== undefined) {
-      const left = p.ammoRemaining[p.activeWeaponId] ?? 0;
-      this.weaponText.textContent = `武器：${label} ×${p.weaponCount} · 彈藥 ${left}`;
-    } else {
-      this.weaponText.textContent = `武器：${label} ×${p.weaponCount} · ${weapon.energy_per_shot_e}E/發`;
-    }
+    this.weaponText.textContent = `武器：${describeFireGroup(p, world.db)}`;
+
+    const db = world.db;
+    this.modeBadge.textContent = `${db.text(`MODE_${p.power.priorityMode.toUpperCase()}`)}模式 (Z)`;
+    this.shieldBadge.textContent = p.shieldEnabled ? '護盾回充 ON (X)' : '護盾回充 OFF (X)';
+    this.shieldBadge.classList.toggle('active', p.shieldEnabled);
+    this.shieldBadge.classList.toggle('warn', !p.shieldEnabled);
+    this.shieldText.textContent = `護盾 ${Math.round(p.shield)} / ${Math.round(p.shieldMax)} · 負載 ${db.text(p.loadClass.name_key)}`;
+    this.supplyText.innerHTML = POWER_CHANNELS.filter((ch) => p.power.channels[ch].demandEPerS > 0)
+      .map((ch) => {
+        const pct = Math.round(p.power.channels[ch].ratio * 100);
+        return `<span class="${pct < 99 ? 'supply-short' : ''}">${db.text(`CHANNEL_${ch.toUpperCase()}`)} ${pct}%</span>`;
+      })
+      .join(' ');
 
     // 5. 繪製 3D 立體雷達
     this.radar.render(world);

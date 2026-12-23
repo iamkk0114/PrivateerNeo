@@ -19,11 +19,19 @@ import {
   vec3,
 } from './math.ts';
 import { PowerSystem } from './power_system.ts';
+import {
+  createShipInstance,
+  getLoadClass,
+  hasEquipment,
+  listEquipment,
+  type ShipInstance,
+  type WeaponSlot,
+} from './ship_instance.ts';
 import type {
   CompartmentId,
   FlightConfig,
+  LoadClassConfig,
   Quat,
-  ShipConfig,
   ShipControlInput,
   Vec3,
   WeaponConfig,
@@ -45,12 +53,25 @@ export interface HitFeedback {
   destroyed: boolean;
 }
 
-/** 階段 0 預設武器切換清單（按 F 切換雷射／機砲） */
-export const STAGE0_WEAPON_LOADOUTS = ['laser_t1', 'autocannon_small'] as const;
+/** 一門裝在掛點上的武器：充能與冷卻各自獨立，enabled 由火力群組決定 */
+export interface WeaponMount {
+  slot: WeaponSlot;
+  weaponId: string;
+  config: WeaponConfig;
+  muzzleLocal: Vec3;
+  cooldownS: number;
+  /** 已充入的擊發能量；充到 energy_per_shot_e 才能射擊，缺電時自然變慢 */
+  chargeE: number;
+}
+
+export type JumpPhase = 'idle' | 'charging' | 'ready';
+
+const FIRE_GROUP_ALL = 'all';
+const CHARGE_EPSILON_E = 1e-6;
 
 /**
  * ShipSim：船艦核心物理、電力、武器與傷害狀態。
- * 玩家船與靶船共用同一套模擬邏輯，完全不依賴 Three.js 或 DOM。
+ * 玩家船、海盜與靶船共用同一套模擬邏輯，完全不依賴 Three.js 或 DOM。
  */
 export class ShipSim {
   public readonly id: string;
@@ -93,11 +114,20 @@ export class ShipSim {
   public lastHitCompartment: CompartmentId | null = null;
   public timeSinceLastHitS = 999;
 
-  // 武器狀態（階段 0 預設兩門同型武器，可按 F 切換雷射／機砲）
-  public activeWeaponId: string = 'laser_t1';
-  public weaponCount = 2;
-  public ammoRemaining: Record<string, number> = {};
-  private fireCooldownS = 0;
+  /** 裝備與彈藥（可序列化）；裝甲在飛行中以 armor 為準，進站時寫回 */
+  public readonly instance: ShipInstance;
+  public mounts: WeaponMount[] = [];
+  /** 'all' 或某個 weaponId */
+  public fireGroup: string = FIRE_GROUP_ALL;
+
+  // 子系統開關
+  public shieldEnabled = true;
+  public jumpPhase: JumpPhase = 'idle';
+  public jumpChargeE = 0;
+  public jumpReadyLeftS = 0;
+
+  public loadClass!: LoadClassConfig;
+  public hasAfterburner = false;
 
   // 內部飛行參數（快取自 DataDB，熱重載時刷新）
   private flight!: FlightConfig;
@@ -106,7 +136,7 @@ export class ShipSim {
   private abAccelMult = 1;
   private abTurnRateMult = 1;
   private abLocked = false;
-  private shieldRegenPointsPerS = 10;
+  private shieldRegenPointsPerS = 0;
   private shieldRegenDelayS = 2.0;
 
   private yawStrength = 0;
@@ -115,67 +145,90 @@ export class ShipSim {
 
   private readonly db: DataDB;
 
-  constructor(db: DataDB, id: string, shipId: string, isPlayer: boolean) {
+  constructor(
+    db: DataDB,
+    id: string,
+    shipId: string,
+    isPlayer: boolean,
+    instance: ShipInstance = createShipInstance(db, shipId),
+  ) {
     this.db = db;
     this.id = id;
     this.shipId = shipId;
     this.isPlayer = isPlayer;
-    this.power = new PowerSystem(db, shipId);
-
+    this.instance = instance;
+    this.power = new PowerSystem(db);
     this.applyData(true);
-    this.initWeaponsFromConfig(db.getShip(shipId));
   }
 
-  private initWeaponsFromConfig(ship: ShipConfig): void {
-    const front = ship.compartments.find((c) => c.id === 'front');
-    if (front && front.weapons.length > 0) {
-      this.activeWeaponId = front.weapons[0];
-      this.weaponCount = front.weapons.length;
-    }
-    // 預先裝滿實彈武器彈倉（每門各自一個彈倉）
-    for (const weaponId of STAGE0_WEAPON_LOADOUTS) {
-      const w = this.db.getWeapon(weaponId);
-      if (w.magazine_rounds !== undefined) {
-        this.ammoRemaining[weaponId] = w.magazine_rounds * this.weaponCount;
-      }
-    }
-  }
-
-  /** 套用 DataDB 數值。initial=true 時補滿護盾與裝甲，熱重載時保留目前耐久比例 */
+  /** 套用 DataDB 數值。initial=true 時補滿護盾與電容，熱重載時保留目前比例 */
   applyData(initial: boolean): void {
     const ship = this.db.getShip(this.shipId);
     const powerCfg = this.db.getPower();
     const ab = this.db.getEquipment('afterburner');
-    const shieldGen = this.db.getEquipment('shield_generator_small');
+    const equipment = listEquipment(this.instance).map((id) => this.db.getEquipment(id));
 
     this.flight = { ...ship.flight };
     this.halfExtents = { ...ship.hit_half_extents_m };
     this.assistRecoverEnergyEPerMps = powerCfg.assist_recover_energy_e_per_mps;
-    this.abMaxSpeedMult = ab.max_speed_mult ?? 1.8;
-    this.abAccelMult = ab.accel_mult ?? 2.0;
-    this.abTurnRateMult = ab.turn_rate_mult ?? 0.7;
-    this.shieldRegenPointsPerS = shieldGen.regen_points_per_s ?? 10;
-    this.shieldRegenDelayS = shieldGen.regen_delay_s ?? powerCfg.shield_regen_delay_s ?? 2.0;
+    this.hasAfterburner = hasEquipment(this.instance, 'afterburner');
+    this.abMaxSpeedMult = ab.max_speed_mult ?? 1;
+    this.abAccelMult = ab.accel_mult ?? 1;
+    this.abTurnRateMult = ab.turn_rate_mult ?? 1;
+    this.shieldRegenPointsPerS = equipment.reduce((n, e) => n + (e.regen_points_per_s ?? 0), 0);
+    this.shieldRegenDelayS =
+      equipment.find((e) => e.regen_delay_s !== undefined)?.regen_delay_s ??
+      powerCfg.shield_regen_delay_s;
 
-    this.power.applyData(initial);
+    const reactorE = equipment.reduce((n, e) => n + (e.output_e_per_s ?? 0), 0);
+    this.power.configure(ship.capacitor_e, reactorE, initial);
 
-    if (initial) {
-      this.shieldMax = ship.shield_max;
-      this.shield = ship.shield_max;
-      for (const comp of ship.compartments) {
-        this.armor[comp.id] = comp.armor;
-        this.armorMax[comp.id] = comp.armor;
-      }
-    } else {
-      const shieldRatio = this.shieldMax > 0 ? this.shield / this.shieldMax : 1;
-      this.shieldMax = ship.shield_max;
-      this.shield = ship.shield_max * shieldRatio;
-      for (const comp of ship.compartments) {
-        const oldMax = this.armorMax[comp.id] || comp.armor;
-        const ratio = oldMax > 0 ? this.armor[comp.id] / oldMax : 1;
-        this.armorMax[comp.id] = comp.armor;
-        this.armor[comp.id] = comp.armor * ratio;
-      }
+    const shieldRatio = !initial && this.shieldMax > 0 ? this.shield / this.shieldMax : 1;
+    this.shieldMax = ship.shield_max;
+    this.shield = ship.shield_max * shieldRatio;
+    for (const comp of ship.compartments) {
+      const oldMax = this.armorMax[comp.id];
+      const ratio = initial
+        ? (this.instance.compartments[comp.id]?.armor ?? comp.armor) / comp.armor
+        : this.armor[comp.id] / (oldMax || comp.armor);
+      this.armorMax[comp.id] = comp.armor;
+      this.armor[comp.id] = comp.armor * ratio;
+    }
+
+    this.rebuildMounts();
+    this.refreshLoad();
+  }
+
+  /** 依 instance 的掛點重建武器；砲口左右對稱排開 */
+  private rebuildMounts(): void {
+    const slots = Object.values(this.instance.compartments).flatMap((c) => c.slots);
+    const span = this.halfExtents.x * 0.65;
+    this.mounts = [];
+    slots.forEach((slot, i) => {
+      if (!slot.weaponId) return;
+      const config = this.db.getWeapon(slot.weaponId);
+      const x = slots.length > 1 ? -span + (2 * span * i) / (slots.length - 1) : 0;
+      this.mounts.push({
+        slot,
+        weaponId: slot.weaponId,
+        config,
+        muzzleLocal: { x, y: -0.3, z: -this.halfExtents.z - 0.8 },
+        cooldownS: 0,
+        chargeE: config.energy_per_shot_e,
+      });
+    });
+    if (!this.getFireGroups().includes(this.fireGroup)) this.fireGroup = FIRE_GROUP_ALL;
+  }
+
+  /** 重量改變（彈藥、貨物）後重算負載等級 */
+  refreshLoad(): void {
+    this.loadClass = getLoadClass(this.db, this.instance);
+  }
+
+  /** 把飛行中的裝甲寫回可序列化的 instance（進站時呼叫） */
+  syncInstanceArmor(): void {
+    for (const [id, comp] of Object.entries(this.instance.compartments)) {
+      comp.armor = this.armor[id as CompartmentId];
     }
   }
 
@@ -193,16 +246,77 @@ export class ShipSim {
     }
   }
 
-  switchWeapon(): void {
-    const idx = STAGE0_WEAPON_LOADOUTS.indexOf(
-      this.activeWeaponId as (typeof STAGE0_WEAPON_LOADOUTS)[number],
-    );
-    const nextIdx = (idx + 1) % STAGE0_WEAPON_LOADOUTS.length;
-    this.activeWeaponId = STAGE0_WEAPON_LOADOUTS[nextIdx];
+  /** 可循環的火力群組：只裝一種武器時就只有「全部」 */
+  getFireGroups(): string[] {
+    const ids = [...new Set(this.mounts.map((m) => m.weaponId))];
+    return ids.length > 1 ? [FIRE_GROUP_ALL, ...ids] : [FIRE_GROUP_ALL];
   }
 
-  getActiveWeapon(): WeaponConfig {
-    return this.db.getWeapon(this.activeWeaponId);
+  switchWeapon(): void {
+    const groups = this.getFireGroups();
+    this.fireGroup = groups[(groups.indexOf(this.fireGroup) + 1) % groups.length];
+  }
+
+  isMountActive(mount: WeaponMount): boolean {
+    return this.fireGroup === FIRE_GROUP_ALL || mount.weaponId === this.fireGroup;
+  }
+
+  getActiveMounts(): WeaponMount[] {
+    return this.mounts.filter((m) => this.isMountActive(m));
+  }
+
+  /** 目前火力群組的代表武器（前置預判點與 HUD 用）；沒裝武器時回傳 null */
+  getActiveWeapon(): WeaponConfig | null {
+    const active = this.getActiveMounts();
+    return (active.find((m) => this.mountHasAmmo(m)) ?? active[0])?.config ?? null;
+  }
+
+  mountHasAmmo(mount: WeaponMount): boolean {
+    return mount.config.magazine_rounds === undefined || mount.slot.ammo > 0;
+  }
+
+  /** 是否所有武器都打不出東西（沒武器，或只有實彈且彈藥用盡） */
+  isOutOfAmmo(): boolean {
+    return !this.mounts.some((m) => this.mountHasAmmo(m));
+  }
+
+  toggleShield(): void {
+    this.shieldEnabled = !this.shieldEnabled;
+  }
+
+  /** 戰鬥中躍遷所需能量（GDD 第三章 5-4：基本值 × 負載等級修正） */
+  getJumpRequiredE(): number {
+    return this.db.getPower().jump_charge.energy_e * this.loadClass.jump_energy_mult;
+  }
+
+  /** 開始躍遷充能；超載時無法躍遷，回傳 false */
+  startJumpCharge(): boolean {
+    if (!this.loadClass.can_jump) return false;
+    if (this.jumpPhase === 'idle') {
+      this.jumpPhase = 'charging';
+      this.jumpChargeE = 0;
+    }
+    return true;
+  }
+
+  /** 關閉躍遷充能，已充入的能量散失 */
+  cancelJump(): void {
+    this.jumpPhase = 'idle';
+    this.jumpChargeE = 0;
+    this.jumpReadyLeftS = 0;
+  }
+
+  private updateJump(dt: number, grantedE: number): void {
+    if (this.jumpPhase === 'charging') {
+      this.jumpChargeE += grantedE;
+      if (this.jumpChargeE >= this.getJumpRequiredE() - 1e-6) {
+        this.jumpPhase = 'ready';
+        this.jumpReadyLeftS = this.db.getPower().jump_charge.hold_s;
+      }
+    } else if (this.jumpPhase === 'ready') {
+      this.jumpReadyLeftS -= dt;
+      if (this.jumpReadyLeftS <= 0) this.cancelJump();
+    }
   }
 
   /** 單步更新（固定 dt），回傳本幀射出的投射物清單 */
@@ -220,23 +334,32 @@ export class ShipSim {
     if (!input.afterburner) {
       this.abLocked = false;
     }
-    this.afterburnerActive = input.afterburner && !this.abLocked;
+    this.afterburnerActive = this.hasAfterburner && input.afterburner && !this.abLocked;
     if (this.afterburnerActive && this.power.capacitorE <= 0.5) {
       this.abLocked = true;
       this.afterburnerActive = false;
     }
 
     const maxSpeed = this.flight.max_speed_mps * (this.afterburnerActive ? this.abMaxSpeedMult : 1);
-    const accel = this.flight.accel_mps2 * (this.afterburnerActive ? this.abAccelMult : 1);
-    const turnRateDps =
-      this.flight.turn_rate_dps * (this.afterburnerActive ? this.abTurnRateMult : 1);
-
     // 2. 油門更新
     this.throttle = clamp(
       this.throttle + input.throttleAxis * this.flight.throttle_change_per_s * dt,
       0,
       1,
     );
+
+    // 2-1. 能量分配：先算各系統需求，再依優先模式取得供電比（GDD 第三章第 5 節）
+    const powerCfg = this.db.getPower();
+    const supply = this.allocatePower(dt, input, maxSpeed);
+    // 缺電時加速度與轉向依供電比下降，最低保留保底比例
+    const enginePerf =
+      powerCfg.engine_min_performance_ratio +
+      (1 - powerCfg.engine_min_performance_ratio) * supply.engine;
+    const maneuver = this.loadClass.maneuver_mult * enginePerf;
+    const accel =
+      this.flight.accel_mps2 * maneuver * (this.afterburnerActive ? this.abAccelMult : 1);
+    const turnRateDps =
+      this.flight.turn_rate_dps * maneuver * (this.afterburnerActive ? this.abTurnRateMult : 1);
 
     // 3. 轉向加速曲線（短按微調、長按加速至全速）
     const rampStep = dt / Math.max(this.flight.turn_ramp_s, 0.01);
@@ -267,7 +390,6 @@ export class ShipSim {
 
     // 4. 飛行輔助與推進
     const forward = getForward(this.rotation);
-    let engineBusy = false;
 
     if (this.flightAssist) {
       const targetSpeed = this.afterburnerActive ? maxSpeed : this.throttle * maxSpeed;
@@ -280,17 +402,10 @@ export class ShipSim {
         : this.flight.assist_accel_mps2;
       let stepMps = authority * dt;
 
-      if (recovering && this.assistRecoverEnergyEPerMps > 0 && errorMps > 1e-4) {
-        const costE = Math.min(stepMps, errorMps) * this.assistRecoverEnergyEPerMps;
-        if (costE > 0) {
-          stepMps *= this.power.consumeAvailable(costE) / costE;
-        }
-      }
+      if (recovering) stepMps *= supply.engine;
 
       this.velocity = moveTowardVec3(this.velocity, desiredVel, stepMps);
-      engineBusy = Math.abs(targetSpeed - this.speedMps) > 0.5;
     } else {
-      engineBusy = this.throttle > 0 || this.afterburnerActive;
       const thrustScale = this.afterburnerActive ? 1.0 : this.throttle;
       const oldSpeed = lengthVec3(this.velocity);
       this.velocity = addVec3(this.velocity, scaleVec3(forward, thrustScale * accel * dt));
@@ -301,73 +416,126 @@ export class ShipSim {
       this.speedMps = Math.max(dotVec3(this.velocity, forward), 0);
     }
 
-    // 5. 更新位置與電力
+    // 5. 更新位置
     this.position = addVec3(this.position, scaleVec3(this.velocity, dt));
 
-    const turningHard =
-      Math.max(Math.abs(this.yawStrength), Math.abs(this.pitchStrength), Math.abs(this.rollStrength)) >
-      0.5;
-    // 後燃器啟動時引擎一律視為全力運轉（GDD 第四章 3-2 節：另加引擎全力 30 E/s）
-    this.power.engineFull = engineBusy || turningHard || this.afterburnerActive;
-    this.power.afterburnerActive = this.afterburnerActive;
-    this.power.step(dt);
+    // 6. 武器射擊
+    return this.fireWeapons(dt, input.firePrimary, forward);
+  }
 
-    // 6. 護盾回充（受擊延遲 2 秒後每秒回充 10 點）
+  /** 收集各系統需求、向 PowerSystem 取電，並立即套用護盾回充、武器充能與躍遷充能 */
+  private allocatePower(
+    dt: number,
+    input: ShipControlInput,
+    maxSpeed: number,
+  ): Record<'weapons' | 'shield' | 'engine' | 'jump', number> {
+    const cfg = this.db.getPower();
+
+    // 引擎：加減速、急轉或後燃器時全力運轉，否則為巡航
+    let engineBusy: boolean;
+    let assistRecoverE = 0;
+    if (this.flightAssist) {
+      const targetSpeed = this.afterburnerActive ? maxSpeed : this.throttle * maxSpeed;
+      engineBusy = Math.abs(targetSpeed - this.speedMps) > 0.5;
+      const desiredVel = scaleVec3(getForward(this.rotation), this.speedMps);
+      const errorMps = lengthVec3(subVec3(desiredVel, this.velocity));
+      if (errorMps > this.flight.assist_fine_range_mps) {
+        assistRecoverE =
+          Math.min(this.flight.assist_recover_accel_mps2 * dt, errorMps) *
+          this.assistRecoverEnergyEPerMps;
+      }
+    } else {
+      engineBusy = this.throttle > 0;
+    }
+    const turningHard =
+      Math.max(Math.abs(input.yawAxis), Math.abs(input.pitchAxis), Math.abs(input.rollAxis)) > 0.5;
+    const engineEPerS =
+      engineBusy || turningHard || this.afterburnerActive
+        ? cfg.engine_full_e_per_s
+        : cfg.engine_cruise_e_per_s;
+    const afterburnerE = this.afterburnerActive
+      ? (this.db.getEquipment('afterburner').energy_e_per_s ?? 0) * dt
+      : 0;
+
+    // 武器：把上一發用掉的擊發能量充回來，全額供電時剛好趕上射速
+    let weaponsE = 0;
+    let ballisticE = 0;
+    const chargeWants = this.mounts.map((m) => {
+      const want = Math.min(
+        m.config.energy_per_shot_e - m.chargeE,
+        m.config.energy_per_shot_e * m.config.shots_per_s * dt,
+      );
+      if (m.config.type === 'ballistic') ballisticE += want;
+      else weaponsE += want;
+      return want;
+    });
+
+    // 護盾：受擊延遲過後才回充；關閉護盾產生器時不回充，但已有的護盾仍在
     this.timeSinceLastHitS += dt;
-    if (this.shield < this.shieldMax && this.timeSinceLastHitS >= this.shieldRegenDelayS) {
+    const regenPoints =
+      this.shieldEnabled && this.timeSinceLastHitS >= this.shieldRegenDelayS
+        ? Math.min(this.shieldMax - this.shield, this.shieldRegenPointsPerS * dt)
+        : 0;
+
+    const jumpE =
+      this.jumpPhase === 'charging'
+        ? Math.min(
+            this.getJumpRequiredE() - this.jumpChargeE,
+            cfg.jump_charge.max_rate_e_per_s * dt,
+          )
+        : 0;
+
+    const supply = this.power.allocate(dt, {
+      engineBaseE: engineEPerS * dt,
+      engineExtraE: afterburnerE + assistRecoverE,
+      ballisticE,
+      weaponsE,
+      shieldE: regenPoints * cfg.shield_regen_e_per_point,
+      jumpE,
+    });
+
+    this.mounts.forEach((m, i) => {
+      m.chargeE += chargeWants[i] * (m.config.type === 'ballistic' ? 1 : supply.weapons);
+    });
+    this.shield += regenPoints * supply.shield;
+    this.updateJump(dt, jumpE * supply.jump);
+
+    // 後燃器吃不到全額電力就自動關閉，放開按鍵才能再啟動
+    if (this.afterburnerActive && supply.engine < 0.999) this.abLocked = true;
+    return supply;
+  }
+
+  /** 練習靶船不跑飛行與電力，只做護盾回充 */
+  regenShieldUnpowered(dt: number): void {
+    this.timeSinceLastHitS += dt;
+    if (this.timeSinceLastHitS >= this.shieldRegenDelayS) {
       this.shield = Math.min(this.shieldMax, this.shield + this.shieldRegenPointsPerS * dt);
     }
+  }
 
-    // 7. 武器射擊
+  private fireWeapons(dt: number, trigger: boolean, forward: Vec3): FiredProjectileSpec[] {
     const fired: FiredProjectileSpec[] = [];
-    this.fireCooldownS = Math.max(0, this.fireCooldownS - dt);
+    for (const m of this.mounts) {
+      m.cooldownS = Math.max(0, m.cooldownS - dt);
+      if (!trigger || !this.isMountActive(m) || m.cooldownS > 0) continue;
+      if (!this.mountHasAmmo(m)) continue;
+      if (m.chargeE < m.config.energy_per_shot_e - CHARGE_EPSILON_E) continue;
 
-    if (input.firePrimary && this.fireCooldownS <= 0) {
-      const weapon = this.getActiveWeapon();
-      const muzzleOffsets: Vec3[] =
-        this.weaponCount >= 2
-          ? [
-              { x: -this.halfExtents.x * 0.65, y: -0.3, z: -this.halfExtents.z - 0.8 },
-              { x: this.halfExtents.x * 0.65, y: -0.3, z: -this.halfExtents.z - 0.8 },
-            ]
-          : [{ x: 0, y: -0.3, z: -this.halfExtents.z - 0.8 }];
-
-      let firedAny = false;
-      for (const localOffset of muzzleOffsets) {
-        // 實彈檢查彈藥
-        if (weapon.magazine_rounds !== undefined) {
-          const left = this.ammoRemaining[this.activeWeaponId] ?? 0;
-          if (left <= 0) continue;
-        }
-        // 檢查電力
-        if (!this.power.tryConsume(weapon.energy_per_shot_e)) {
-          continue;
-        }
-        if (weapon.magazine_rounds !== undefined) {
-          this.ammoRemaining[this.activeWeaponId] =
-            (this.ammoRemaining[this.activeWeaponId] ?? 0) - 1;
-        }
-
-        const worldOffset = rotateVec3ByQuat(localOffset, this.rotation);
-        const spawnPos = addVec3(this.position, worldOffset);
-        const projVel = addVec3(this.velocity, scaleVec3(forward, weapon.projectile_speed_mps));
-
-        fired.push({
-          ownerId: this.id,
-          weaponId: this.activeWeaponId,
-          weaponType: weapon.type,
-          position: spawnPos,
-          velocity: projVel,
-          remainingRangeM: weapon.range_m,
-        });
-        firedAny = true;
+      m.chargeE = 0;
+      m.cooldownS = 1 / Math.max(m.config.shots_per_s, 0.1);
+      if (m.config.magazine_rounds !== undefined) {
+        m.slot.ammo -= 1;
+        this.refreshLoad();
       }
-
-      if (firedAny) {
-        this.fireCooldownS = 1.0 / Math.max(weapon.shots_per_s, 0.1);
-      }
+      fired.push({
+        ownerId: this.id,
+        weaponId: m.weaponId,
+        weaponType: m.config.type,
+        position: addVec3(this.position, rotateVec3ByQuat(m.muzzleLocal, this.rotation)),
+        velocity: addVec3(this.velocity, scaleVec3(forward, m.config.projectile_speed_mps)),
+        remainingRangeM: m.config.range_m,
+      });
     }
-
     return fired;
   }
 

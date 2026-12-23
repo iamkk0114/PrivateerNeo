@@ -121,7 +121,26 @@ export interface PowerConfig {
   assist_recover_energy_e_per_mps: number;
   shield_regen_e_per_point: number;
   shield_regen_delay_s: number;
-  priority_modes: Record<string, string[]>;
+  jump_charge: {
+    energy_e: number;
+    max_rate_e_per_s: number;
+    hold_s: number;
+  };
+  default_priority_mode: string;
+  /** 模式 id → 供電順序；另含 _comment 字串，讀取時略過 */
+  priority_modes: Record<string, PowerChannel[] | string>;
+}
+
+/** 可由優先模式排序的四個供電對象（GDD 第三章 5-2） */
+export type PowerChannel = 'weapons' | 'shield' | 'engine' | 'jump';
+
+export interface LoadClassConfig {
+  id: string;
+  name_key: string;
+  max_ratio: number | null;
+  maneuver_mult: number;
+  jump_energy_mult: number;
+  can_jump: boolean;
 }
 
 export interface EffectsConfig {
@@ -159,6 +178,8 @@ export interface GameDataBundle {
   power: PowerConfig;
   effects: EffectsConfig;
   target_practice: TargetPracticeConfig;
+  load_classes: { classes: LoadClassConfig[] };
+  strings: Record<string, string>;
 }
 
 /** 船艦控制輸入（每幀餵給 ShipSim，與鍵盤／手把／AI 完全解耦） */
@@ -172,3 +193,14 @@ export interface ShipControlInput {
   toggleFlightAssistJustPressed: boolean;
   switchWeaponJustPressed: boolean;
 }
+
+export const IDLE_INPUT: Readonly<ShipControlInput> = {
+  throttleAxis: 0,
+  yawAxis: 0,
+  pitchAxis: 0,
+  rollAxis: 0,
+  afterburner: false,
+  firePrimary: false,
+  toggleFlightAssistJustPressed: false,
+  switchWeaponJustPressed: false,
+};

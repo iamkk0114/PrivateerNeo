@@ -20,6 +20,7 @@
     "bank_max_deg": 45.0,
     "bank_smooth_per_s": 6.0
   },
+  "_afterburner_note": "GDD A-4 的裝備表沒列後燃器，但 A-5 有海盜船後燃器的耗電驗算，因此視為標配。",
   "compartments": [
     {
       "id": "front",
@@ -58,7 +59,7 @@
       "armor": 200,
       "armor_max": 250,
       "armor_material": "light_alloy",
-      "equipment": ["reactor_small", "thruster", "shield_generator_small"],
+      "equipment": ["reactor_small", "thruster", "shield_generator_small", "afterburner"],
       "weapons": []
     }
   ],

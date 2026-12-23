@@ -1,5 +1,5 @@
 import { clamp } from '../sim/math.ts';
-import type { ShipControlInput } from '../sim/types.ts';
+import { IDLE_INPUT, type ShipControlInput } from '../sim/types.ts';
 import {
   createDefaultBindings,
   loadBindings,
@@ -146,16 +146,7 @@ export class InputManager {
 
   sampleShipInput(): ShipControlInput {
     if (this.paused) {
-      return {
-        throttleAxis: 0,
-        yawAxis: 0,
-        pitchAxis: 0,
-        rollAxis: 0,
-        afterburner: false,
-        firePrimary: false,
-        toggleFlightAssistJustPressed: false,
-        switchWeaponJustPressed: false,
-      };
+      return { ...IDLE_INPUT };
     }
 
     const pad = this.getActiveGamepad();
@@ -188,6 +179,11 @@ export class InputManager {
       toggleFlightAssistJustPressed: this.consumeActionJustPressed('toggle_flight_assist', pad),
       switchWeaponJustPressed: this.consumeActionJustPressed('switch_weapon', pad),
     };
+  }
+
+  /** 單發動作（切換模式、確認對接等）：按下的那一幀回傳 true。每個畫面幀呼叫一次。 */
+  consumePressed(action: ActionId): boolean {
+    return !this.paused && this.consumeActionJustPressed(action, this.getActiveGamepad());
   }
 
   sampleDebugActions(): DebugActions {

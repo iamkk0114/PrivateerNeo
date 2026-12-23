@@ -17,6 +17,8 @@ export type ActionId =
   | 'afterburner'
   | 'toggle_flight_assist'
   | 'toggle_camera_view'
+  | 'cycle_priority_mode'
+  | 'toggle_shield'
   | 'debug_reload_data'
   | 'debug_spawn_target'
   | 'debug_toggle_orbit';
@@ -54,10 +56,12 @@ export const ACTION_META_LIST: ActionMeta[] = [
   { id: 'roll_left', label: '左翻滾' },
   { id: 'roll_right', label: '右翻滾' },
   { id: 'fire_primary', label: '開火' },
-  { id: 'switch_weapon', label: '切換雷射／機砲' },
+  { id: 'switch_weapon', label: '切換火力群組' },
   { id: 'afterburner', label: '後燃器（按住）' },
   { id: 'toggle_flight_assist', label: '開關飛行輔助' },
   { id: 'toggle_camera_view', label: '切換視角（駕駛艙／後方）' },
+  { id: 'cycle_priority_mode', label: '循環能量優先模式' },
+  { id: 'toggle_shield', label: '開關護盾回充' },
   { id: 'debug_spawn_target', label: '生成靶船（除錯）' },
   { id: 'debug_toggle_orbit', label: '靶船巡航開關（除錯）' },
   { id: 'debug_reload_data', label: '熱重載 JSON（除錯）' },
@@ -89,6 +93,8 @@ export function createDefaultBindings(): InputBindings {
       afterburner: { keyboard: 'ShiftLeft', gamepadButton: 1 }, // B / Circle
       toggle_flight_assist: { keyboard: 'KeyC', gamepadButton: 3 }, // Y / Triangle
       toggle_camera_view: { keyboard: 'KeyV', gamepadButton: 11 }, // R3
+      cycle_priority_mode: { keyboard: 'KeyZ', gamepadButton: 12 }, // D-Pad ↑
+      toggle_shield: { keyboard: 'KeyX', gamepadButton: 10 }, // L3
       debug_reload_data: { keyboard: 'KeyR', gamepadButton: null },
       debug_spawn_target: { keyboard: 'KeyT', gamepadButton: 9 }, // Start
       debug_toggle_orbit: { keyboard: 'KeyO', gamepadButton: 8 }, // Select/Back

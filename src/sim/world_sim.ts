@@ -170,14 +170,7 @@ export class WorldSim {
         target.speedMps = 0;
       }
 
-      // 靶船護盾回充（階段 0 靶船不計電力，對齊 stage0_plan 3-3）
-      const shieldGen = this.db.getEquipment('shield_generator_small');
-      const regenDelay = shieldGen.regen_delay_s ?? this.db.getPower().shield_regen_delay_s;
-      const regenRate = shieldGen.regen_points_per_s ?? 10;
-      target.timeSinceLastHitS += dt;
-      if (target.shield < target.shieldMax && target.timeSinceLastHitS >= regenDelay) {
-        target.shield = Math.min(target.shieldMax, target.shield + regenRate * dt);
-      }
+      target.regenShieldUnpowered(dt);
     }
 
     // 3. 更新投射物並用掃掠線段檢測分區命中

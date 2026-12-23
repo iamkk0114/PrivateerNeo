@@ -3,6 +3,7 @@ import type {
   EquipmentItemConfig,
   EquipmentTable,
   GameDataBundle,
+  LoadClassConfig,
   PowerConfig,
   ShipConfig,
   TargetPracticeConfig,
@@ -74,5 +75,17 @@ export class DataDB {
 
   getTargetPractice(): TargetPracticeConfig {
     return this.bundle.target_practice;
+  }
+
+  getLoadClasses(): LoadClassConfig[] {
+    return this.bundle.load_classes.classes;
+  }
+
+  /** 查翻譯表並代入參數；找不到時直接回傳 key，方便發現漏翻 */
+  text(key: string, params: Record<string, string | number> = {}): string {
+    const template = this.bundle.strings[key] ?? key;
+    return template.replace(/\{(\w+)\}/g, (raw, name: string) =>
+      params[name] !== undefined ? String(params[name]) : raw,
+    );
   }
 }

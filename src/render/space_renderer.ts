@@ -612,7 +612,7 @@ export class SpaceRenderer {
     const edgeAngleDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
 
     // 前置預判點（Lead Pip）：兩次迭代估算子彈飛行時間
-    const projSpeed = Math.max(p.getActiveWeapon().projectile_speed_mps, 100);
+    const projSpeed = Math.max(p.getActiveWeapon()?.projectile_speed_mps ?? 0, 100);
     const relVel = new THREE.Vector3(
       t.velocity.x - p.velocity.x,
       t.velocity.y - p.velocity.y,
@@ -628,6 +628,7 @@ export class SpaceRenderer {
     const leadXPct = (leadNdc.x * 0.5 + 0.5) * 100;
     const leadYPct = (-leadNdc.y * 0.5 + 0.5) * 100;
     const leadVisible =
+      p.getActiveWeapon() !== null &&
       leadCam.z < -0.5 && leadXPct >= 2 && leadXPct <= 98 && leadYPct >= 4 && leadYPct <= 96;
 
     return {

@@ -558,3 +558,7 @@ body,
 .cockpit-muzzle-glow.ballistic {
   background: radial-gradient(ellipse at 50% 100%, rgba(255, 190, 64, 0.55), rgba(255, 190, 64, 0) 70%);
 }
+
+.supply-short {
+  color: #ffb870;
+}
