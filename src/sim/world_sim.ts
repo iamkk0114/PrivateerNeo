@@ -43,6 +43,8 @@ interface TargetOrbitState {
   radiusM: number;
   angleRad: number;
   angularSpeedRadPerS: number;
+  verticalAmplitudeM: number;
+  verticalFrequencyRatio: number;
   orbitEnabled: boolean;
 }
 
@@ -72,8 +74,8 @@ export class WorldSim {
     this.rng = new SeededRng(seed);
     this.player = new ShipSim(db, 'player', 'hauler_starter', true);
 
-    // 開局在玩家前方 500 m 先放一艘靶船方便立即試射
-    this.spawnTargetAhead(500);
+    // 開局在玩家前方先放一艘靶船方便立即試射
+    this.spawnTargetAhead(db.getTargetPractice().initial_spawn_distance_m);
 
     db.onReload(() => {
       this.player.applyData(false);
@@ -83,8 +85,8 @@ export class WorldSim {
     });
   }
 
-  /** 在玩家船頭前方 distanceM 公尺處生成一艘海盜靶船（對應 stage0_plan 3-5，按 T 觸發） */
-  spawnTargetAhead(distanceM = 800): ShipSim {
+  /** 在玩家船頭前方 distanceM 公尺處（預設讀 target_practice.json）生成一艘海盜靶船（對應 stage0_plan 3-5，按 T 觸發） */
+  spawnTargetAhead(distanceM = this.db.getTargetPractice().spawn_distance_m): ShipSim {
     const id = `target_${this.nextTargetId++}`;
     const target = new ShipSim(this.db, id, 'pirate_basic', false);
     const forward = getForward(this.player.rotation);
@@ -92,10 +94,11 @@ export class WorldSim {
     // 面向玩家，方便觀察前艙受擊
     target.rotation = quatLookDirection(subVec3(this.player.position, target.position));
 
-    const radiusM = 450;
+    const orbitCfg = this.db.getTargetPractice().orbit;
+    const radiusM = orbitCfg.radius_m;
     const pirateMaxSpeed = this.db.getShip('pirate_basic').flight.max_speed_mps;
-    // 以海盜巡航速度（約 45% 極速）繞圈，讓玩家練習轉向追瞄
-    const cruiseSpeed = pirateMaxSpeed * 0.45;
+    // 以海盜極速的固定比例繞圈，讓玩家練習轉向追瞄
+    const cruiseSpeed = pirateMaxSpeed * orbitCfg.speed_ratio;
     const center = addVec3(target.position, vec3(radiusM, 0, 0));
 
     this.targetOrbits.set(id, {
@@ -103,6 +106,8 @@ export class WorldSim {
       radiusM,
       angleRad: Math.PI,
       angularSpeedRadPerS: cruiseSpeed / radiusM,
+      verticalAmplitudeM: orbitCfg.vertical_amplitude_m,
+      verticalFrequencyRatio: orbitCfg.vertical_frequency_ratio,
       orbitEnabled: this.targetOrbitEnabled,
     });
 
@@ -148,7 +153,9 @@ export class WorldSim {
         orbit.angleRad += orbit.angularSpeedRadPerS * dt;
         const nextPos: Vec3 = {
           x: orbit.center.x + Math.cos(orbit.angleRad) * orbit.radiusM,
-          y: orbit.center.y + Math.sin(orbit.angleRad * 0.5) * 40,
+          y:
+            orbit.center.y +
+            Math.sin(orbit.angleRad * orbit.verticalFrequencyRatio) * orbit.verticalAmplitudeM,
           z: orbit.center.z + Math.sin(orbit.angleRad) * orbit.radiusM,
         };
         const vel = scaleVec3(subVec3(nextPos, target.position), 1 / Math.max(dt, 1e-4));

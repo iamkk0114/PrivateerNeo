@@ -19,13 +19,14 @@ async function fetchGameDataBundle(): Promise<GameDataBundle> {
     return res.json();
   };
 
-  const [hauler, pirate, weapons, equipment, power, effects] = await Promise.all([
+  const [hauler, pirate, weapons, equipment, power, effects, targetPractice] = await Promise.all([
     load('ships/hauler_starter.json'),
     load('ships/pirate_basic.json'),
     load('weapons.json'),
     load('equipment.json'),
     load('power.json'),
     load('effects.json'),
+    load('target_practice.json'),
   ]);
 
   return {
@@ -37,6 +38,7 @@ async function fetchGameDataBundle(): Promise<GameDataBundle> {
     equipment,
     power,
     effects,
+    target_practice: targetPractice,
   };
 }
 
@@ -64,8 +66,9 @@ async function bootstrap(): Promise<void> {
   };
 
   const spawnTarget = (): void => {
-    const t = world.spawnTargetAhead(800);
-    debugPanel.setStatus(`已於前方 800m 生成 ${t.id}`);
+    const distanceM = db.getTargetPractice().spawn_distance_m;
+    const t = world.spawnTargetAhead(distanceM);
+    debugPanel.setStatus(`已於前方 ${distanceM}m 生成 ${t.id}`);
   };
 
   const toggleOrbit = (): void => {

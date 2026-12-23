@@ -28,6 +28,7 @@ function loadBundleFromDisk(): GameDataBundle {
     equipment: readJson('equipment.json'),
     power: readJson('power.json'),
     effects: readJson('effects.json'),
+    target_practice: readJson('target_practice.json'),
   };
 }
 

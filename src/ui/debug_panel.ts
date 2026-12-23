@@ -23,7 +23,7 @@ export class DebugPanel {
           <strong>DEBUG / STAGE 0 (Web)</strong>
           <div class="debug-btns">
             <button id="dbg-reload" title="熱重載 data/*.json (R)">重載 JSON (R)</button>
-            <button id="dbg-spawn" title="在前方 800m 生成靶船 (T)">生成靶船 (T)</button>
+            <button id="dbg-spawn" title="在前方生成靶船 (T)">生成靶船 (T)</button>
             <button id="dbg-orbit" title="切換靶船靜止/繞圈 (O)">巡航開關 (O)</button>
             <button id="dbg-camera" title="切換駕駛艙／後方視角 (V)">視角 (V)</button>
             <button id="dbg-controls" title="自訂鍵盤與手把對應 (Esc)">按鍵／手把 (Esc)</button>

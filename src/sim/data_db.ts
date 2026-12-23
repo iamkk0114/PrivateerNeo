@@ -5,6 +5,7 @@ import type {
   GameDataBundle,
   PowerConfig,
   ShipConfig,
+  TargetPracticeConfig,
   WeaponConfig,
 } from './types.ts';
 
@@ -69,5 +70,9 @@ export class DataDB {
 
   getEffects(): EffectsConfig {
     return this.bundle.effects;
+  }
+
+  getTargetPractice(): TargetPracticeConfig {
+    return this.bundle.target_practice;
   }
 }

@@ -64,7 +64,8 @@ PrivateerNeo/
 │   ├── weapons.json     武器數值
 │   ├── equipment.json   設備數值
 │   ├── power.json       電力規則
-│   └── effects.json     太空微塵與參考物設定
+│   ├── effects.json     太空微塵與參考物設定
+│   └── target_practice.json  靶船生成距離與巡航設定
 ├── docs/                GDD、Web 架構對照與階段計畫
 ├── src/
 │   ├── sim/             純 TypeScript 模擬層（不依賴 Three.js 與 DOM）

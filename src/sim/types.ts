@@ -50,6 +50,8 @@ export interface ShipConfig {
   rated_load_u: number;
   capacitor_e: number;
   shield_max: number;
+  /** 受擊範圍（OBB）半尺寸，公尺 */
+  hit_half_extents_m: Vec3;
   flight: FlightConfig;
   compartments: CompartmentConfig[];
   armor_safety_threshold_ratio: number;
@@ -138,12 +140,25 @@ export interface EffectsConfig {
   };
 }
 
+/** 練習用靶船的生成與繞圈巡航數值 */
+export interface TargetPracticeConfig {
+  initial_spawn_distance_m: number;
+  spawn_distance_m: number;
+  orbit: {
+    radius_m: number;
+    speed_ratio: number;
+    vertical_amplitude_m: number;
+    vertical_frequency_ratio: number;
+  };
+}
+
 export interface GameDataBundle {
   ships: Record<string, ShipConfig>;
   weapons: Record<string, WeaponConfig>;
   equipment: EquipmentTable;
   power: PowerConfig;
   effects: EffectsConfig;
+  target_practice: TargetPracticeConfig;
 }
 
 /** 船艦控制輸入（每幀餵給 ShipSim，與鍵盤／手把／AI 完全解耦） */
