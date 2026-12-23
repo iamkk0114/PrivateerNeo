@@ -145,7 +145,11 @@ export class StressScene {
       .multiply(this.spin.setFromAxisAngle(this.yAxis, timeS * 0.5 + 2.5));
     this.fleets.forEach((fleet, i) => {
       this.pos.set((i - 1) * stepX, 0, -dist);
-      fleet.setPose(0, this.pos, this.quat, this.camera.position);
+      // 抵銷左右位置造成的視角差，三架看到的才是同一個角度
+      const facing = this.spin
+        .setFromAxisAngle(this.yAxis, -Math.atan2(this.pos.x, dist))
+        .multiply(this.quat);
+      fleet.setPose(0, this.pos, facing, this.camera.position);
       fleet.commit();
     });
   }
