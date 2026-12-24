@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>船艦展示頁</title>
+    <meta name="claude:search" content="Privateer Neo 的 3D 船艦展示頁。十五艘多邊形太空船分成敵機、中立商船、軍隊與傭兵三組，可以拖曳旋轉、縮放近看、切換光線與線框、同派系並排比大小，並標記採用、要改或不要。A 3D spaceship model viewer and hangar gallery." />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="ship-canvas" aria-label="3D 船艦模型，拖曳旋轉、滾輪縮放"></canvas>
+      <section id="info">
+        <h1 id="ship-name">載入中</h1>
+        <p id="ship-design"></p>
+        <p id="ship-facts"></p>
+        <div id="verdict" role="group" aria-label="這艘的決定"></div>
+      </section>
+      <div id="tools">
+        <div id="views" role="group" aria-label="視角"></div>
+        <div id="toggles" role="group" aria-label="顯示方式"></div>
+      </div>
+    </main>
+    <nav id="fleet" aria-label="船艦清單">
+      <div id="fleet-list"></div>
+      <div id="summary">
+        <button id="copy" type="button">複製挑選結果</button>
+        <span id="copy-status" role="status"></span>
+      </div>
+    </nav>
+    <script type="module" src="/src/ship_gallery_main.ts"></script>
+  </body>
+</html>
