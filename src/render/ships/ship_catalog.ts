@@ -47,12 +47,17 @@ const DESIGNS: Readonly<Record<string, (b: ShipBuilder) => void>> = {
   mercenary_custom: mercenaryCustom,
 };
 
-export function buildShip(cfg: ShipGalleryConfig, ship: ShipEntry): THREE.BufferGeometry {
+/** 只組零件、不合併，給檢查腳本用 */
+export function assembleShip(ship: ShipEntry): ShipBuilder {
   const design = DESIGNS[ship.id];
   if (!design) throw new Error(`沒有「${ship.id}」的造型程式`);
-  const palette = cfg.palettes[ship.palette];
-  if (!palette) throw new Error(`沒有「${ship.palette}」色票`);
   const b = new ShipBuilder(ship.seed);
   design(b);
-  return b.build(palette, ship.length_m, ship.trim_tile_m);
+  return b;
+}
+
+export function buildShip(cfg: ShipGalleryConfig, ship: ShipEntry): THREE.BufferGeometry {
+  const palette = cfg.palettes[ship.palette];
+  if (!palette) throw new Error(`沒有「${ship.palette}」色票`);
+  return assembleShip(ship).build(palette, ship.length_m, ship.trim_tile_m);
 }

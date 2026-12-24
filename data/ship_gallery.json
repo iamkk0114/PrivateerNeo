@@ -7,7 +7,7 @@
       "light": "#ff2a18", "light2": "#ff6a1e", "window": "#ffb070", "engine": "#ff7a2a"
     },
     "pirate_stealth": {
-      "stealth": "#3d3431", "stealth2": "#544039", "patch": "#8a4a30", "accent": "#a8231c",
+      "stealth": "#3a3a44", "stealth2": "#4a3a38", "patch": "#8a4a30", "accent": "#a8231c",
       "metal": "#7d7068", "dark": "#1b1717", "glass": "#120d0d",
       "light": "#ff2014", "light2": "#ff5a1e", "window": "#ff9a60", "engine": "#ff4a1c"
     },
@@ -47,7 +47,7 @@
         { "id": "pirate_interceptor", "name": "輕型攔截機", "length_m": 9.5, "trim_tile_m": 4, "palette": "pirate", "worn": true, "seed": 11, "design": "一具過大的引擎前面硬接窄座艙，前掠刀翼，左右補丁不對稱。" },
         { "id": "pirate_raider", "name": "雙砲突襲機", "length_m": 11, "trim_tile_m": 4, "palette": "pirate", "worn": true, "seed": 12, "design": "兩門比機身還長的重砲，用倒海鷗翼架在兩側，砲下掛彈鼓。" },
         { "id": "pirate_gunboat", "name": "重裝砲艇", "length_m": 18, "trim_tile_m": 5, "palette": "pirate", "worn": true, "seed": 13, "design": "厚箱體外掛一塊塊裝甲板，背部與腹部各一座砲塔，五具引擎。" },
-        { "id": "pirate_ambusher", "name": "隱匿伏擊機", "length_m": 12, "trim_tile_m": 5, "palette": "pirate_stealth", "worn": true, "seed": 14, "design": "低矮的大切面飛翼，引擎藏在機背凹槽，只露出細細的紅色燈縫。" },
+        { "id": "pirate_ambusher", "name": "隱匿伏擊機", "length_m": 12, "trim_tile_m": 5, "palette": "pirate_stealth", "worn": true, "seed": 14, "design": "上下兩片斜切面外殼夾成一塊黑色晶體，砲口、噴嘴和紅光都藏在中縫裡。" },
         { "id": "zealot_ram", "name": "狂熱派衝撞艦", "length_m": 21, "trim_tile_m": 5, "palette": "zealot", "worn": true, "seed": 15, "design": "黑鐵撞角配骨白尖牙，肋骨籠裡露出爐火，船尾立著光環。" }
       ]
     },
@@ -66,7 +66,7 @@
       "id": "military",
       "name": "軍隊／傭兵",
       "ships": [
-        { "id": "military_patrol", "name": "巡邏機", "length_m": 10.5, "trim_tile_m": 5, "palette": "patrol", "worn": false, "seed": 31, "design": "球形感測艙在前，外圈環形框架裝著姿態噴嘴、藍綠警示燈和探照燈。" },
+        { "id": "military_patrol", "name": "巡邏機", "length_m": 10.5, "trim_tile_m": 5, "palette": "patrol", "worn": false, "seed": 31, "design": "球形感測艙在前，外圈環形框架裝著機砲、姿態噴嘴、藍綠警示燈和探照燈。" },
         { "id": "military_fighter", "name": "制空戰鬥機", "length_m": 13.5, "trim_tile_m": 5, "palette": "military", "worn": false, "seed": 32, "design": "軌道砲當脊椎，四具可轉向的推進球裝在前後錯開的短臂上，尾段是環形散熱盤。" },
         { "id": "military_striker", "name": "重型攻擊機", "length_m": 15, "trim_tile_m": 6, "palette": "military", "worn": false, "seed": 33, "design": "直立厚板船身躲在裝甲盾後，兩側共 24 格飛彈，尾端是層疊散熱板。" },
         { "id": "military_frigate", "name": "護衛艦", "length_m": 64, "trim_tile_m": 15, "palette": "military", "worn": false, "seed": 34, "design": "長艦身配階梯式艦橋，四座雙管主砲，舷外立著散熱板，船首有姿態噴嘴臂。" },

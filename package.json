@@ -7,6 +7,7 @@
     "dev": "vite",
     "stress": "vite --open /stress.html",
     "ships": "vite --open /ship_gallery.html",
+    "ships:check": "tsx tools/check_ships.ts",
     "ships:single": "tsx tools/build_ship_gallery.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
