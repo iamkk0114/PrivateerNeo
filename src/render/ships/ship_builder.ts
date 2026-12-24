@@ -242,6 +242,35 @@ export class ShipBuilder {
     });
   }
 
+  /**
+   * 重心（假設密度均勻）、推力中心（以噴口面積加權）與船寬，單位是設計尺寸的公尺。
+   * 推力中心的橫向位置和重心差太多，直線加速時會打轉。
+   */
+  balance(): { massX: number; thrustX: number; width: number } {
+    let [volume, moment, area, thrust, half] = [0, 0, 0, 0, 0];
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (const { geo, color } of this.parts) {
+      const p = geo.getAttribute('position').array;
+      for (let i = 0; i < p.length; i += 9) {
+        a.fromArray(p, i);
+        b.fromArray(p, i + 3);
+        c.fromArray(p, i + 6);
+        const x = a.x + b.x + c.x;
+        const v = a.dot(b.cross(c)) / 6;
+        volume += v;
+        moment += (v * x) / 4;
+      }
+      geo.computeBoundingBox();
+      const { min, max } = geo.boundingBox as THREE.Box3;
+      half = Math.max(half, max.x, -min.x);
+      if (color !== 'engine') continue;
+      const s = (max.x - min.x) * (max.y - min.y);
+      area += s;
+      thrust += (s * (max.x + min.x)) / 2;
+    }
+    return { massX: moment / volume, thrustX: thrust / area, width: half * 2 };
+  }
+
   get muzzleCount(): number {
     return this.muzzles.length;
   }

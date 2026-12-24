@@ -44,7 +44,7 @@ npm run stress
 # 7. 船艦展示頁：15 艘船旋轉近看、挑造型（自動開瀏覽器，尺寸與配色在 data/ship_gallery.json）
 npm run ships
 
-# 8. 檢查每艘船的面數，以及砲口會不會打到自己
+# 8. 檢查每艘船的面數，砲口會不會打到自己、推力線有沒有對準重心
 npm run ships:check
 
 # 9. 把船艦展示頁打包成免安裝的單一 HTML（dist/ship_gallery_single.html）
