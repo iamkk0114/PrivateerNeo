@@ -11,6 +11,7 @@ import type {
   MarketConfig,
   PowerConfig,
   ShipConfig,
+  ShipGalleryConfig,
   StartConfig,
   StationConfig,
   SystemConfig,
@@ -51,6 +52,10 @@ export class DataDB {
       throw new Error(`DataDB: 找不到船體資料 "${id}"`);
     }
     return ship;
+  }
+
+  getShipModels(): ShipGalleryConfig {
+    return this.bundle.ship_models;
   }
 
   getWeapon(id: string): WeaponConfig {

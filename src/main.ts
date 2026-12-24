@@ -113,7 +113,10 @@ async function bootstrap(): Promise<void> {
   const reloadData = async (): Promise<void> => {
     try {
       db.replaceBundle(await fetchGameDataBundle());
-      if (session.world) renderer?.rebuildEffects(session.world);
+      if (session.world) {
+        renderer?.rebuildEffects(session.world);
+        renderer?.rebuildShips(session.world);
+      }
       if (session.mode === 'docked') stationView.show(db, session, launch);
       debugPanel.setStatus(`已重新載入 JSON (${new Date().toLocaleTimeString()})`);
     } catch (err) {

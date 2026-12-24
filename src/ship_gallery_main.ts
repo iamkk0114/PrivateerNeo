@@ -1,9 +1,9 @@
 import './ship_gallery.css';
 import gallery from '../data/ship_gallery.json';
 import { GalleryScene, type ViewName } from './render/ships/gallery_scene.ts';
-import type { ShipEntry, ShipGalleryConfig, ShipGroup } from './render/ships/ship_catalog.ts';
+import type { ShipEntry, ShipGalleryConfig, ShipGroup } from './sim/types.ts';
 
-/** 船艦展示頁進入點：和遊戲完全分開，只用來挑造型 */
+/** 船艦展示頁進入點：和遊戲共用同一批模型與 data/ship_gallery.json */
 const cfg: ShipGalleryConfig = gallery;
 const SAVE_KEY = 'privateer-neo-ship-verdicts';
 const VERDICTS = ['採用', '要改', '不要'] as const;

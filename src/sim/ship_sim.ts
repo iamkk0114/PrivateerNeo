@@ -201,20 +201,19 @@ export class ShipSim {
     this.refreshLoad();
   }
 
-  /** 依 instance 的掛點重建武器；砲口左右對稱排開 */
+  /** 依 instance 的掛點重建武器；砲口位置取自船體資料，和模型上的砲管一致 */
   private rebuildMounts(): void {
     const slots = Object.values(this.instance.compartments).flatMap((c) => c.slots);
-    const span = this.halfExtents.x * 0.65;
+    const muzzles = this.db.getShip(this.shipId).muzzles_m;
     this.mounts = [];
     slots.forEach((slot, i) => {
       if (!slot.weaponId) return;
       const config = this.db.getWeapon(slot.weaponId);
-      const x = slots.length > 1 ? -span + (2 * span * i) / (slots.length - 1) : 0;
       this.mounts.push({
         slot,
         weaponId: slot.weaponId,
         config,
-        muzzleLocal: { x, y: -0.3, z: -this.halfExtents.z - 0.8 },
+        muzzleLocal: { ...muzzles[i % muzzles.length] },
         cooldownS: 0,
         chargeE: config.energy_per_shot_e,
       });

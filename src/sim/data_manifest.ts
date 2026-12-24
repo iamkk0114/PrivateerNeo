@@ -4,6 +4,7 @@ import type { GameDataBundle } from './types.ts';
 const DATA_FILES = {
   hauler: 'ships/hauler_starter.json',
   pirate: 'ships/pirate_basic.json',
+  shipModels: 'ship_gallery.json',
   weapons: 'weapons.json',
   equipment: 'equipment.json',
   power: 'power.json',
@@ -34,6 +35,7 @@ export async function loadGameData(
   >;
   return {
     ships: { hauler_starter: raw.hauler, pirate_basic: raw.pirate },
+    ship_models: raw.shipModels,
     weapons: raw.weapons,
     equipment: raw.equipment,
     power: raw.power,
