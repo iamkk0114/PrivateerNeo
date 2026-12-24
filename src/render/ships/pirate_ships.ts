@@ -204,15 +204,15 @@ export function heavyGunboat(b: ShipBuilder): void {
 
 /** 隱匿伏擊機：上下兩片斜切面外殼夾成一塊黑色晶體，砲口、噴嘴與燈光都藏在中縫 */
 export function stealthAmbusher(b: ShipBuilder): void {
-  // 每站：[z, 縫緣半寬, 脊線半寬, 脊線高度, 脊線橫移]；脊線左右偏移才像不規則晶體
-  type Station = readonly [number, number, number, number, number];
+  // 每站：[z, 縫緣半寬, 脊線半寬, 脊線高度]；左右對稱，上下兩片殼不同才有晶體感
+  type Station = readonly [number, number, number, number];
   const upper: readonly Station[] = [
-    [-6.6, 0.12, 0.03, 0.3, 0], [-3.4, 1.25, 0.08, 1.05, 0.16], [-0.6, 2.1, 0.22, 2.1, -0.24],
-    [2.2, 1.75, 0.5, 1.55, 0.22], [4.4, 1.3, 0.42, 1.2, -0.1], [5.6, 0.8, 0.5, 0.55, 0],
+    [-6.6, 0.12, 0.03, 0.3], [-3.4, 1.25, 0.08, 1.05], [-0.6, 2.1, 0.22, 2.1],
+    [2.2, 1.75, 0.5, 1.55], [4.4, 1.3, 0.42, 1.2], [5.6, 0.8, 0.5, 0.55],
   ];
   const lower: readonly Station[] = [
-    [-5.6, 0.12, 0.03, 0.3, 0], [-2.0, 1.65, 0.12, 1.3, -0.2], [1.2, 2.2, 0.3, 1.75, 0.2],
-    [3.4, 1.5, 0.45, 1.05, -0.12], [5.2, 0.8, 0.5, 0.5, 0],
+    [-5.6, 0.12, 0.03, 0.3], [-2.0, 1.65, 0.12, 1.3], [1.2, 2.2, 0.3, 1.75],
+    [3.4, 1.5, 0.45, 1.05], [5.2, 0.8, 0.5, 0.5],
   ];
   const GAP = 0.2;
   const at = (st: readonly Station[], z: number): Station => {
@@ -221,8 +221,9 @@ export function stealthAmbusher(b: ShipBuilder): void {
     const t = (z - st[i][0]) / (st[i + 1][0] - st[i][0]);
     return st[i].map((v, k) => v + (st[i + 1][k] - v) * t) as unknown as Station;
   };
+  // 只做右半再鏡射，兩側的切面折線才會完全一致
   const shell = (st: readonly Station[], s: 1 | -1) =>
-    b.loft(st.map(([z, w, r, h, x]) => [z, [[w, s * GAP], [x + r, s * h], [x - r, s * h], [-w, s * GAP]] as P2[]] as const), 'stealth');
+    b.mirror(() => b.loft(st.map(([z, w, r, h]) => [z, [[w, s * GAP], [r, s * h], [0, s * h], [0, s * GAP]] as P2[]] as const), 'stealth'));
   shell(upper, 1);
   shell(lower, -1);
   // 中縫：暗色內芯比外殼窄，邊緣嵌一道極細的紅光
@@ -236,27 +237,37 @@ export function stealthAmbusher(b: ShipBuilder): void {
   core(0.9, 0.05, -3.8, 3.4, 'light');
 
   // 沿著斜面貼的薄片：u 從縫緣(0)到脊線(1)
-  const facet = (st: readonly Station[], s: 1 | -1, side: 1 | -1, z: P2, u: P2, lift: number, color: string) => {
+  const facet = (st: readonly Station[], s: 1 | -1, z: P2, u: P2, lift: number, color: string) => {
     const pt = (zz: number, uu: number, up: number): P3 => {
-      const [, w, r, h, x] = at(st, zz);
-      const [x0, x1, y0, y1] = [side * w, x + side * r, GAP, h];
-      const [nx, ny] = [side * (y1 - y0), Math.abs(x0 - x1)];
+      const [, w, r, h] = at(st, zz);
+      const [x0, x1, y0, y1] = [w, r, GAP, h];
+      const [nx, ny] = [y1 - y0, x0 - x1];
       const n = Math.hypot(nx, ny);
       return [x0 + (x1 - x0) * uu + (nx / n) * up, s * (y0 + (y1 - y0) * uu + (ny / n) * up), zz];
     };
     const ringAt = (zz: number): P3[] => [pt(zz, u[0], lift), pt(zz, u[1], lift), pt(zz, u[1], -0.05), pt(zz, u[0], -0.05)];
     b.skin([ringAt(z[0]), ringAt(z[1])], color);
   };
-  for (const side of [1, -1] as const) {
-    // 座艙：兩片貼殼的暗色玻璃
-    facet(upper, 1, side, [-3.4, -1.9], [0.5, 0.96], 0.03, 'glass');
-    facet(upper, 1, side, [-1.8, -0.5], [0.56, 0.96], 0.03, 'glass');
-    // 吸波塗層拼片：左右刻意不同
-    const rows: ReadonlyArray<readonly [P2, P2, string]> = side > 0
-      ? [[[-3.3, -1.0], [0.08, 0.42], 'stealth2'], [[-0.3, 1.1], [0.12, 0.8], 'stealth2'], [[1.3, 2.3], [0.45, 0.92], 'patch'], [[2.5, 4.5], [0.1, 0.7], 'stealth2']]
-      : [[[-4.6, -3.7], [0.15, 0.85], 'stealth2'], [[-2.6, -0.5], [0.1, 0.48], 'stealth2'], [[-0.2, 2.2], [0.3, 0.9], 'stealth2'], [[2.6, 3.6], [0.1, 0.55], 'stealth2']];
-    for (const [z, u, c] of rows) facet(upper, 1, side, z, u, 0.035, c);
-    for (const [z, u] of [[[-2.2, 0.8], [0.12, 0.6]], [[1.2, 3.4], [0.3, 0.88]], [[-4.0, -2.6], [0.2, 0.8]]] as Array<[P2, P2]>) facet(lower, -1, side, z, u, 0.035, 'stealth2');
+  // 沿船身長出的細長晶柱：平行航向，不是翼面
+  const shard = (x: number, y: number, z0: number, len: number, r: number, roll: number, color: string) =>
+    b.group(() => b.loft([
+      [0, ring(0.03, 0.03, 5)], [len * 0.38, ring(r, r * 0.8, 5)], [len * 0.72, ring(r * 0.86, r * 0.7, 5)], [len, ring(r * 0.3, r * 0.26, 5)],
+    ], color), [x, y, z0], [0, 0, roll]);
+
+  // 背脊正中一根，剖面尖端朝上才會左右對稱
+  shard(0, 1.72, 0.6, 5.2, 0.46, -90, 'stealth');
+  // 以下全部鏡射，兩側反射面一致
+  b.mirror(() => {
+    // 座艙：貼殼的暗色玻璃
+    facet(upper, 1, [-3.4, -1.9], [0.5, 0.96], 0.03, 'glass');
+    facet(upper, 1, [-1.8, -0.5], [0.56, 0.96], 0.03, 'glass');
+    // 吸波塗層拼片
+    const rows: ReadonlyArray<readonly [P2, P2, string]> = [
+      [[-4.6, -3.7], [0.15, 0.85], 'stealth2'], [[-3.3, -1.0], [0.08, 0.42], 'stealth2'], [[-0.3, 1.1], [0.12, 0.8], 'stealth2'],
+      [[1.3, 2.1], [0.45, 0.92], 'patch'], [[2.5, 4.3], [0.1, 0.7], 'stealth2'],
+    ];
+    for (const [z, u, c] of rows) facet(upper, 1, z, u, 0.035, c);
+    for (const [z, u] of [[[-1.9, 1.0], [0.12, 0.6]], [[1.4, 3.3], [0.3, 0.88]], [[-4.0, -2.4], [0.2, 0.8]]] as Array<[P2, P2]>) facet(lower, -1, z, u, 0.035, 'stealth2');
     // 小切片打散大面，像晶體的生長紋
     for (let i = 0; i < 16; i++) {
       const top = i % 3 !== 0;
@@ -264,23 +275,11 @@ export function stealthAmbusher(b: ShipBuilder): void {
       const z = b.rng.range(st[1][0] - 0.8, 4.2);
       const [u, len] = [b.rng.range(0.04, 0.78), b.rng.range(0.2, 0.8)];
       if (top && z + len > -3.6 && z < -0.4 && u > 0.35) continue;
-      facet(st, top ? 1 : -1, side, [z, z + len], [u, u + b.rng.range(0.07, 0.17)], b.rng.range(0.045, 0.09), b.rng.next() < 0.75 ? 'stealth2' : 'dark');
+      facet(st, top ? 1 : -1, [z, z + len], [u, u + b.rng.range(0.07, 0.17)], b.rng.range(0.045, 0.09), b.rng.next() < 0.75 ? 'stealth2' : 'dark');
     }
-  }
-  // 沿船身長出的細長晶柱：平行航向，不是翼面
-  const shard = (x: number, y: number, z0: number, len: number, r: number, roll: number, color: string) =>
-    b.group(() => b.loft([
-      [0, ring(0.03, 0.03, 5)], [len * 0.38, ring(r, r * 0.8, 5)], [len * 0.72, ring(r * 0.86, r * 0.7, 5)], [len, ring(r * 0.3, r * 0.26, 5)],
-    ], color), [x, y, z0], [0, 0, roll]);
-  shard(1.55, 0.95, -1.9, 6.4, 0.62, 20, 'stealth');
-  shard(1.95, 0.55, -0.4, 4.4, 0.36, 5, 'stealth2');
-  shard(-1.4, 1.05, -0.6, 6.0, 0.68, 50, 'stealth');
-  shard(-1.95, 0.6, -2.2, 4.6, 0.38, 10, 'stealth2');
-  shard(1.6, -0.95, -0.9, 6.2, 0.6, 35, 'stealth');
-  shard(-1.65, -0.9, 0.2, 5.0, 0.55, 65, 'stealth2');
-  shard(0.5, 1.75, 0.4, 5.4, 0.48, 0, 'stealth');
-
-  b.mirror(() => {
+    shard(1.5, 1.05, -1.4, 6.3, 0.66, 20, 'stealth');
+    shard(1.98, 0.58, -2.2, 4.8, 0.38, 5, 'stealth2');
+    shard(1.65, -0.95, -0.6, 5.9, 0.6, 35, 'stealth');
     // 縫內雙管砲
     for (const x of [0.22, 0.44]) {
       b.cyl(0.055, 0.065, 2.2, [x, 0, -4.4], 'metal', 8);
