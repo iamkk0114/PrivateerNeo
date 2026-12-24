@@ -16,6 +16,7 @@
     "accel_mps2": 60.0,
     "turn_rate_dps": 90.0,
     "turn_ramp_s": 0.4,
+    "turn_response_exponent": 1.0,
     "throttle_change_per_s": 0.5,
     "assist_accel_mps2": 600.0,
     "assist_recover_accel_mps2": 200.0,

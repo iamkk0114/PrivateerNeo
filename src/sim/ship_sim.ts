@@ -1,3 +1,4 @@
+import { leadPoint } from './autopilot.ts';
 import type { DataDB } from './data_db.ts';
 import { applyWeaponHit } from './damage_model.ts';
 import {
@@ -138,6 +139,7 @@ export class ShipSim {
   private abAccelMult = 1;
   private abTurnRateMult = 1;
   private abLocked = false;
+  private aimAssistRad = 0;
   private shieldRegenPointsPerS = 0;
   private shieldRegenDelayS = 2.0;
 
@@ -177,6 +179,7 @@ export class ShipSim {
     this.abMaxSpeedMult = ab.max_speed_mult ?? 1;
     this.abAccelMult = ab.accel_mult ?? 1;
     this.abTurnRateMult = ab.turn_rate_mult ?? 1;
+    this.aimAssistRad = Math.max(0, ...equipment.map((e) => e.aim_assist_deg ?? 0)) * DEG_TO_RAD;
     this.shieldRegenPointsPerS = equipment.reduce((n, e) => n + (e.regen_points_per_s ?? 0), 0);
     this.shieldRegenDelayS =
       equipment.find((e) => e.regen_delay_s !== undefined)?.regen_delay_s ??
@@ -288,7 +291,32 @@ export class ShipSim {
 
   /** 滿舵時放開按鍵，船頭還會再轉過多少（弧度），自動駕駛用來決定何時回舵 */
   getTurnStopAngleRad(): number {
-    return 0.5 * this.flight.turn_rate_dps * DEG_TO_RAD * Math.max(this.flight.turn_ramp_s, 0.05);
+    const fullTurnRad = this.flight.turn_rate_dps * DEG_TO_RAD * Math.max(this.flight.turn_ramp_s, 0.05);
+    return fullTurnRad / (this.flight.turn_response_exponent + 1);
+  }
+
+  getTurnExponent(): number {
+    return this.flight.turn_response_exponent;
+  }
+
+  /**
+   * 火控自動校正：預判點在船頭容許角度內、而且子彈打得到時，回傳從這門武器砲口射向預判點的方向；
+   * 不符合就回傳 null，照船頭方向直射。
+   */
+  private getAssistedAim(mount: WeaponMount, target: ShipSim): Vec3 | null {
+    if (this.aimAssistRad <= 0 || !target.alive) return null;
+    const { projectile_speed_mps: speed, range_m: rangeM } = mount.config;
+    const { offset, timeS } = leadPoint(this, target, speed);
+    const cos = dotVec3(normalizeVec3(offset), getForward(this.rotation));
+    if (cos < Math.cos(this.aimAssistRad)) return null;
+    const dir = normalizeVec3(subVec3(offset, rotateVec3ByQuat(mount.muzzleLocal, this.rotation)));
+    const pathM = lengthVec3(addVec3(this.velocity, scaleVec3(dir, speed))) * timeS;
+    return pathM <= rangeM ? dir : null;
+  }
+
+  /** 目前火力群組是否有武器能校正到這個目標（HUD 的預判點變色） */
+  isAimAssisted(target: ShipSim): boolean {
+    return this.getActiveMounts().some((m) => this.mountHasAmmo(m) && this.getAssistedAim(m, target));
   }
 
   toggleShield(): void {
@@ -330,8 +358,16 @@ export class ShipSim {
     }
   }
 
-  /** 單步更新（固定 dt），回傳本幀射出的投射物清單。guided 時只跑電力與護盾，飛行由太空站接管 */
-  step(dt: number, input: ShipControlInput, guided = false): FiredProjectileSpec[] {
+  /**
+   * 單步更新（固定 dt），回傳本幀射出的投射物清單。guided 時只跑電力與護盾，飛行由太空站接管。
+   * aimTarget 是火控電腦鎖定的船，沒有火控或沒給目標時照船頭方向直射。
+   */
+  step(
+    dt: number,
+    input: ShipControlInput,
+    guided = false,
+    aimTarget: ShipSim | null = null,
+  ): FiredProjectileSpec[] {
     if (!this.alive) return [];
 
     if (input.toggleFlightAssistJustPressed) {
@@ -383,11 +419,17 @@ export class ShipSim {
     this.rollStrength = moveToward(this.rollStrength, clamp(input.rollAxis, -1, 1), rampStep);
 
     const turnStep = turnRateDps * DEG_TO_RAD * dt;
-    this.rotation = rotateQuatLocal(this.rotation, { x: 0, y: 1, z: 0 }, this.yawStrength * turnStep);
+    const respond = (s: number): number =>
+      Math.sign(s) * Math.abs(s) ** this.flight.turn_response_exponent;
+    this.rotation = rotateQuatLocal(
+      this.rotation,
+      { x: 0, y: 1, z: 0 },
+      respond(this.yawStrength) * turnStep,
+    );
     this.rotation = rotateQuatLocal(
       this.rotation,
       { x: 1, y: 0, z: 0 },
-      this.pitchStrength * turnStep,
+      respond(this.pitchStrength) * turnStep,
     );
     this.rotation = rotateQuatLocal(
       this.rotation,
@@ -435,7 +477,7 @@ export class ShipSim {
     this.position = addVec3(this.position, scaleVec3(this.velocity, dt));
 
     // 6. 武器射擊
-    return this.fireWeapons(dt, input.firePrimary, forward);
+    return this.fireWeapons(dt, input.firePrimary, forward, aimTarget);
   }
 
   /** 收集各系統需求、向 PowerSystem 取電，並立即套用護盾回充、武器充能與躍遷充能 */
@@ -528,7 +570,12 @@ export class ShipSim {
     }
   }
 
-  private fireWeapons(dt: number, trigger: boolean, forward: Vec3): FiredProjectileSpec[] {
+  private fireWeapons(
+    dt: number,
+    trigger: boolean,
+    forward: Vec3,
+    aimTarget: ShipSim | null,
+  ): FiredProjectileSpec[] {
     const fired: FiredProjectileSpec[] = [];
     for (const m of this.mounts) {
       m.cooldownS = Math.max(0, m.cooldownS - dt);
@@ -542,12 +589,13 @@ export class ShipSim {
         m.slot.ammo -= 1;
         this.refreshLoad();
       }
+      const aim = (aimTarget && this.getAssistedAim(m, aimTarget)) ?? forward;
       fired.push({
         ownerId: this.id,
         weaponId: m.weaponId,
         weaponType: m.config.type,
         position: addVec3(this.position, rotateVec3ByQuat(m.muzzleLocal, this.rotation)),
-        velocity: addVec3(this.velocity, scaleVec3(forward, m.config.projectile_speed_mps)),
+        velocity: addVec3(this.velocity, scaleVec3(aim, m.config.projectile_speed_mps)),
         remainingRangeM: m.config.range_m,
       });
     }

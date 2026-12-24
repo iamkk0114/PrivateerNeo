@@ -578,7 +578,10 @@ export class WorldSim {
     // 1. 更新玩家船與開火
     const phaseBefore = this.player.jumpPhase;
     const docking = this.station?.docking != null;
-    this.addProjectiles(this.player.step(dt, docking ? IDLE_INPUT : playerInput, docking));
+    const aimTarget = this.getNearestTarget()?.ship ?? null;
+    this.addProjectiles(
+      this.player.step(dt, docking ? IDLE_INPUT : playerInput, docking, aimTarget),
+    );
     if (this.player.alive) {
       this.station?.guide(dt, this.player);
       this.station?.update(dt, this.player, this.getHostiles().length > 0);

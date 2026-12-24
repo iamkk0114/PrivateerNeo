@@ -16,6 +16,8 @@
     "accel_mps2": 30.0,
     "turn_rate_dps": 50.0,
     "turn_ramp_s": 0.4,
+    "_turn_response_note": "1 = 線性；越大則輕點方向鍵轉得越細，按住 turn_ramp_s 秒後的滿舵轉速不變",
+    "turn_response_exponent": 1.5,
     "throttle_change_per_s": 0.5,
     "assist_accel_mps2": 300.0,
     "assist_recover_accel_mps2": 100.0,

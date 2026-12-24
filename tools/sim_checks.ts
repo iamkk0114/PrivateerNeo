@@ -4,10 +4,11 @@
  */
 import assert from 'node:assert/strict';
 import { addCargo, countContainers, getFreeContainers, getFreeVolumeL } from '../src/sim/cargo.ts';
+import { leadPoint } from '../src/sim/autopilot.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
 import { GameSession } from '../src/sim/game_session.ts';
-import { addVec3, lengthVec3, quatLookDirection, subVec3 } from '../src/sim/math.ts';
+import { addVec3, getForward, lengthVec3, quatLookDirection, scaleVec3, subVec3 } from '../src/sim/math.ts';
 import { advanceMarket, buyCommodity, getBuyPriceCr, getMaxBuy, getSellPriceCr, sellAll } from '../src/sim/market.ts';
 import { applyOutfit, getPowerBudget, quoteOutfit, type OutfitChange } from '../src/sim/outfit.ts';
 import type { PirateAi } from '../src/sim/pirate_ai.ts';
@@ -54,6 +55,49 @@ function runDrained(mode: string, seconds: number): { shots: number; shield: num
   }
   return { shots, shield: ship.shield, jumpE: ship.jumpChargeE };
 }
+
+console.log('[火控與轉向]');
+check('自動校正：2 度內且在射程內才射向預判點，超出就照船頭方向；沒有火控電腦時無效', () => {
+  /** 目標在正前方 distanceM、側向移動；船頭偏開預判點 offDeg，回傳是否校正與最近距離（公尺） */
+  const shoot = (offDeg: number, distanceM: number, fireControl = true): { assisted: boolean; missM: number } => {
+    const instance = createShipInstance(db, 'hauler_starter');
+    if (!fireControl) instance.compartments.front!.equipment = ['radar'];
+    const p = new ShipSim(db, 'p', 'hauler_starter', true, instance);
+    const target = new ShipSim(db, 't', 'pirate_basic', false);
+    target.position = { x: 0, y: 0, z: -distanceM };
+    target.velocity = { x: 200, y: 50, z: 30 };
+    const { offset } = leadPoint(p, target, 1500);
+    const yaw = Math.atan2(offset.x, -offset.z) + (offDeg * Math.PI) / 180;
+    p.rotation = quatLookDirection({ x: Math.sin(yaw), y: offset.y / Math.hypot(offset.x, offset.z), z: -Math.cos(yaw) });
+    const assisted = p.isAimAssisted(target);
+    const [shot] = p.step(DT, { ...IDLE_INPUT, firePrimary: true }, false, target);
+    let missM = Infinity;
+    for (let t = 0; t < 1.5; t += 1 / 600) {
+      const at = (pos: typeof offset, vel: typeof offset) => addVec3(pos, scaleVec3(vel, t));
+      missM = Math.min(missM, lengthVec3(subVec3(at(shot.position, shot.velocity), at(target.position, target.velocity))));
+    }
+    return { assisted, missM };
+  };
+  const inside = shoot(1.8, 600);
+  assert.ok(inside.assisted && inside.missM < 1.5, `2 度內應命中，最近 ${inside.missM.toFixed(1)} m`);
+  const outside = shoot(2.3, 600);
+  assert.ok(!outside.assisted && outside.missM > 15, `2 度外應直射，最近 ${outside.missM.toFixed(1)} m`);
+  assert.ok(!shoot(0, 1300).assisted, '超出射程不應校正');
+  assert.ok(!shoot(1.8, 600, false).assisted, '沒有火控電腦不應校正');
+});
+check('輕點 0.1 秒轉不到 0.7 度，按住 0.4 秒後仍是滿舵轉速', () => {
+  const turned = (holdS: number, totalS: number): number => {
+    const p = new ShipSim(db, 'p', 'hauler_starter', true);
+    for (let i = 0; i < Math.round(totalS * 60); i++) p.step(DT, { ...IDLE_INPUT, yawAxis: i < Math.round(holdS * 60) ? 1 : 0 });
+    const f = getForward(p.rotation);
+    return Math.abs(Math.atan2(f.x, -f.z)) * (180 / Math.PI);
+  };
+  const { loadClass } = new ShipSim(db, 'p', 'hauler_starter', true);
+  const fullDps = db.getShip('hauler_starter').flight.turn_rate_dps * loadClass.maneuver_mult;
+  const tap = turned(0.1, 0.6);
+  assert.ok(tap > 0.2 && tap < 0.7, `輕點轉了 ${tap.toFixed(2)} 度`);
+  near(turned(1.4, 1.4) - turned(0.4, 0.4), fullDps, 0.5, '滿舵每秒轉角');
+});
 
 console.log('[電力與負載]');
 check('空船負載率 21%（貨船）、50%（海盜，另加後燃器約 3%）', () => {

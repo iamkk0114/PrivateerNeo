@@ -10,6 +10,8 @@
   "fire_control_basic": {
     "name_key": "EQUIP_FIRE_CONTROL_BASIC",
     "base_error_deg": 2.0,
+    "_aim_assist_note": "預判點在船頭這個角度內、而且打得到時，固定武器自動射向預判點；0 = 關閉。GDD 原本只給高階火控，Sam 決定基本火控就有",
+    "aim_assist_deg": 2.0,
     "extra_fixed_load_e_per_s": 0,
     "volume_l": 20,
     "mass_u": 150,

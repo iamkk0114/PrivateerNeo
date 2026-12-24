@@ -1,4 +1,4 @@
-import { avoidObstacles, leadDirection, steerToward, throttleToward } from '../src/sim/autopilot.ts';
+import { avoidObstacles, leadPoint, steerToward, throttleToward } from '../src/sim/autopilot.ts';
 import { DEG_TO_RAD, addVec3, lengthVec3, normalizeVec3, scaleVec3, subVec3, vec3 } from '../src/sim/math.ts';
 import { SeededRng } from '../src/sim/rng.ts';
 import { IDLE_INPUT, type ShipControlInput, type Vec3 } from '../src/sim/types.ts';
@@ -40,7 +40,9 @@ export class PlayerBot {
       this.errorLeftS = 0.5;
     }
     const speed = p.getActiveWeapon()?.projectile_speed_mps ?? 1000;
-    const aim = normalizeVec3(addVec3(leadDirection(p, nearest.ship, speed), this.error));
+    const aim = normalizeVec3(
+      addVec3(normalizeVec3(leadPoint(p, nearest.ship, speed).offset), this.error),
+    );
     const dir = avoidObstacles(p, aim, world.asteroids);
     const { yawAxis, pitchAxis, errorRad } = steerToward(p, dir);
     return {

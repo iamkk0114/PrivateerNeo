@@ -28,8 +28,12 @@ export function steerToward(
   const errorRad = Math.acos(clamp(-local.z, -1, 1));
   // 用橫向分量決定往哪邊轉，大小由總夾角決定；目標在正後方時固定往左轉
   const lateral = Math.hypot(local.x, local.y);
-  // 剛好能在對準時停住的最大舵量：舵從 s 回正期間會再轉過 s² × 停轉角
-  const strength = clamp(Math.sqrt(errorRad / ship.getTurnStopAngleRad()) * 0.95, 0, 1);
+  // 剛好能在對準時停住的最大舵量：舵從 s 回正期間會再轉過 s^(指數+1) × 停轉角
+  const strength = clamp(
+    (errorRad / ship.getTurnStopAngleRad()) ** (1 / (ship.getTurnExponent() + 1)) * 0.95,
+    0,
+    1,
+  );
   if (lateral < 1e-4) return { yawAxis: local.z > 0 ? 1 : 0, pitchAxis: 0, errorRad };
   return {
     yawAxis: (-local.x / lateral) * strength,
@@ -64,7 +68,27 @@ export function avoidObstacles(ship: ShipSim, direction: Vec3, obstacles: Obstac
   return result;
 }
 
-/** 以指定彈速打中移動目標的瞄準方向（兩次迭代估算飛行時間） */
+/**
+ * 前置預判點：以指定彈速射擊，子彈與等速移動的目標會合的位置（相對射手）與飛行時間。
+ * 解 |rel + relVel·t| = 彈速·t；追不上時退回目前距離的飛行時間。
+ */
+export function leadPoint(
+  shooter: ShipSim,
+  target: ShipSim,
+  projectileSpeedMps: number,
+): { offset: Vec3; timeS: number } {
+  const rel = subVec3(target.position, shooter.position);
+  const relVel = subVec3(target.velocity, shooter.velocity);
+  const a = projectileSpeedMps ** 2 - dotVec3(relVel, relVel);
+  const b = dotVec3(rel, relVel);
+  const timeS =
+    a > 1
+      ? (b + Math.sqrt(b * b + a * dotVec3(rel, rel))) / a
+      : lengthVec3(rel) / projectileSpeedMps;
+  return { offset: addVec3(rel, scaleVec3(relVel, timeS)), timeS };
+}
+
+/** 海盜用的粗略預判（兩次迭代）：追擊時傳入的速度可能追不上目標，精確解會指向極遠處 */
 export function leadDirection(shooter: ShipSim, target: ShipSim, projectileSpeedMps: number): Vec3 {
   const rel = subVec3(target.position, shooter.position);
   const relVel = subVec3(target.velocity, shooter.velocity);
