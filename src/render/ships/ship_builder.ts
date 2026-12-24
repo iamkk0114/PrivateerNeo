@@ -15,11 +15,12 @@ const SURFACES: Readonly<Record<string, P3>> = {
   light: [0.5, 0, 2.6],
   light2: [0.5, 0, 2.6],
   window: [0.5, 0, 1.5],
+  heat: [0.5, 0, 1.2],
   engine: [0.5, 0, 3.2],
 };
 const PAINT: P3 = [0.55, 0.25, 0];
 /** 這些表面不套面板接縫 */
-const PLAIN = new Set(['glass', 'light', 'light2', 'window', 'engine']);
+const PLAIN = new Set(['glass', 'light', 'light2', 'window', 'heat', 'engine']);
 /** 夾角小於此值的相鄰面視為平滑，其餘保留硬邊 */
 const CREASE_RAD = THREE.MathUtils.degToRad(32);
 
@@ -274,6 +275,44 @@ export class ShipBuilder {
     this.rev([[r, -len * 0.28], [r, len * 0.5]], pos, body, 8);
     this.rev([[r * 0.12, -len * 0.5], [r * 0.7, -len * 0.4], [r, -len * 0.28]], pos, tip, 8);
     for (const a of [45, 135]) this.box([r * 4.4, r * 0.2, len * 0.14], [x, y, z + len * 0.42], 'dark', { rot: [0, 0, a] });
+  }
+
+  /** 環形框架：以 Z 軸為中心的方形斷面圓環 */
+  hoop(radius: number, w: number, d: number, z: number, color: string, seg = 16): void {
+    const rings = Array.from({ length: seg + 1 }, (_, i) => {
+      const a = ((i % seg) / seg) * Math.PI * 2;
+      const at = (r: number, dz: number): P3 => [Math.cos(a) * r, Math.sin(a) * r, z + dz];
+      return [at(radius - w / 2, -d / 2), at(radius + w / 2, -d / 2), at(radius + w / 2, d / 2), at(radius - w / 2, d / 2)];
+    });
+    this.skin(rings, color, [false, false]);
+  }
+
+  /** 散熱板：深色薄板嵌發光熱管；躺在 XZ 平面，中心在 pos */
+  radiator(w: number, d: number, t: number, bars: number, frame: string, pos: P3, rot?: P3): void {
+    this.group(() => {
+      this.box([w, t, d], [0, 0, 0], 'dark');
+      for (let i = 0; i < bars; i++) this.box([w * 0.9, t * 1.5, (d / bars) * 0.22], [0, 0, ((i + 0.5) / bars - 0.5) * d], 'heat');
+      for (const s of [-1, 1]) {
+        this.box([t * 2, t * 2.4, d * 1.02], [(s * w) / 2, 0, 0], frame);
+        this.box([w, t * 2.4, t * 2], [0, 0, (s * d) / 2], frame);
+      }
+    }, pos, rot);
+  }
+
+  /** 姿態噴嘴組：方塊四面各一個小噴口；axis 是不裝噴口的方向 */
+  rcs(pos: P3, s: number, color: string, axis: 'x' | 'y' | 'z' = 'x'): void {
+    this.box([s, s, s], pos, color, { bevel: s * 0.2 });
+    const dirs: ReadonlyArray<readonly [P3, P3, string]> = [
+      [[1, 0, 0], [0, 90, 0], 'x'], [[-1, 0, 0], [0, -90, 0], 'x'],
+      [[0, 1, 0], [-90, 0, 0], 'y'], [[0, -1, 0], [90, 0, 0], 'y'],
+      [[0, 0, 1], [0, 0, 0], 'z'], [[0, 0, -1], [0, 180, 0], 'z'],
+    ];
+    for (const [d, rot, name] of dirs) {
+      if (name === axis) continue;
+      const at = pos.map((v, i) => v + d[i] * s * 0.5) as unknown as P3;
+      this.rev([[s * 0.14, 0], [s * 0.34, s * 0.42]], at, 'metal', 5, { rot, caps: [true, false] });
+      this.rev([[s * 0.32, s * 0.38], [s * 0.18, s * 0.12]], at, 'dark', 5, { rot, caps: [false, true] });
+    }
   }
 
   /** 警示條：黃黑相間的短塊，沿 X 或 Z 排列 */
