@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { DEG_TO_RAD, inverseRotateVec3ByQuat, subVec3 } from '../sim/math.ts';
@@ -9,6 +10,7 @@ import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { createNebulaSkybox, type NebulaSkyboxBundle } from './nebula_skybox.ts';
 import { createShieldMaterial } from './shield_shader.ts';
+import { ShipModelLibrary, type ShipModel } from './ships/ship_models.ts';
 
 export type CameraMode = 'cockpit' | 'chase';
 
@@ -29,10 +31,13 @@ export interface TargetOverlayState {
   leadYPct: number;
 }
 
+/** 發光材質的亮度倍率；超過泛光門檻（1.05）才會有光暈 */
+const GLOW_GAIN = 2.2;
+const glow = (hex: number): THREE.Color => new THREE.Color(hex).multiplyScalar(GLOW_GAIN);
+
 interface TargetVisualEntry {
   root: THREE.Group;
-  /** 船身與機鼻，以受擊範圍半尺寸縮放 */
-  body: THREE.Group;
+  model: ShipModel;
   shieldMesh: THREE.Mesh;
   shieldMat: THREE.ShaderMaterial;
   rippleAgeS: number;
@@ -56,13 +61,15 @@ export class SpaceRenderer {
   private readonly bloomPass: UnrealBloomPass;
   private readonly skybox: NebulaSkyboxBundle;
 
+  private readonly fillLight = new THREE.DirectionalLight(0xd4e2ff, 1.5);
+
   private currentFov = 68;
   private lastProcessedHitId = 0;
 
-  // 玩家船網格（置於渲染原點）
+  // 船艦模型；玩家船置於渲染原點
   private readonly playerRoot: THREE.Group;
-  private readonly playerHullMesh: THREE.Mesh;
-  private readonly playerEngineGlow: THREE.Mesh;
+  private shipModels: ShipModelLibrary;
+  private playerModel: ShipModel;
 
   // 靶船、投射物、爆炸視覺池
   private readonly targetVisuals = new Map<string, TargetVisualEntry>();
@@ -79,10 +86,6 @@ export class SpaceRenderer {
   private readonly cannonMat: THREE.MeshBasicMaterial;
   private readonly containerGeo: THREE.BoxGeometry;
   private readonly containerMat: THREE.MeshStandardMaterial;
-  private readonly targetHullGeo: THREE.BoxGeometry;
-  private readonly targetHullMat: THREE.MeshStandardMaterial;
-  private readonly targetAccentMat: THREE.MeshBasicMaterial;
-  private readonly targetNoseGeo: THREE.BoxGeometry;
   private readonly targetShieldGeo: THREE.SphereGeometry;
 
   // 速度線太空微塵與小行星
@@ -127,23 +130,33 @@ export class SpaceRenderer {
     sunLight.position.set(1, 0.7, 0.4).normalize();
     this.scene.add(sunLight);
     this.scene.add(new THREE.AmbientLight(0x4a6690, 1.3));
+    // 從鏡頭方向打的補光：背光的船才看得出外形，不會融進黑色背景
+    this.scene.add(this.fillLight, this.fillLight.target);
 
     // 後處理泛光（Glow）
-    this.composer = new EffectComposer(this.renderer);
+    // 多重取樣的離屏畫布，船身細節邊緣才不會有鋸齒
+    const { x: w, y: h } = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.composer = new EffectComposer(
+      this.renderer,
+      new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }),
+    );
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.8,
-      0.38,
-      0.58,
+      0.34,
+      0.45,
+      1.05,
     );
     this.composer.addPass(this.bloomPass);
+    // 色調映射與 sRGB 轉換，明暗和船艦展示頁的「太空光線」一致
+    this.composer.addPass(new OutputPass());
 
     // 共享幾何與發光材質
     this.laserGeo = new THREE.BoxGeometry(0.28, 0.28, 14.0);
-    this.laserMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
+    this.laserMat = new THREE.MeshBasicMaterial({ color: glow(0x38f2ff) });
     this.cannonGeo = new THREE.BoxGeometry(0.24, 0.24, 3.6);
-    this.cannonMat = new THREE.MeshBasicMaterial({ color: 0xffc844 });
+    this.cannonMat = new THREE.MeshBasicMaterial({ color: glow(0xffc844) });
     // 貨櫃實際約 1 m³，畫大一點並自發光，遠處才看得到
     this.containerGeo = new THREE.BoxGeometry(3, 3, 5);
     this.containerMat = new THREE.MeshStandardMaterial({
@@ -152,64 +165,48 @@ export class SpaceRenderer {
       roughness: 0.6,
       metalness: 0.4,
     });
-    // 靶船船身與機鼻以「半尺寸 = 1」建模，實際大小由 syncTargetSize 依受擊範圍縮放
-    this.targetHullGeo = new THREE.BoxGeometry(2, 2, 2);
-    this.targetHullMat = new THREE.MeshStandardMaterial({
-      color: 0x8d3438,
-      roughness: 0.35,
-      metalness: 0.72,
-    });
-    this.targetAccentMat = new THREE.MeshBasicMaterial({ color: 0xff7738 });
-    this.targetNoseGeo = new THREE.BoxGeometry(0.867, 0.433, 0.12);
     this.targetShieldGeo = new THREE.SphereGeometry(1, 24, 18);
 
     this.sharedGeometries.push(
       this.containerGeo,
       this.laserGeo,
       this.cannonGeo,
-      this.targetHullGeo,
-      this.targetNoseGeo,
       this.targetShieldGeo,
     );
     this.sharedMaterials.push(
       this.containerMat,
       this.laserMat,
       this.cannonMat,
-      this.targetHullMat,
-      this.targetAccentMat,
     );
 
-    // 建立玩家方塊飛船（高金屬度炭灰＋工業發光條）
     this.playerRoot = new THREE.Group();
-    const playerHullGeo = new THREE.BoxGeometry(8.0, 4.0, 14.0);
-    const playerHullMat = new THREE.MeshStandardMaterial({
-      color: 0x5b6d86,
-      roughness: 0.5,
-      metalness: 0.25,
-    });
-    this.playerHullMesh = new THREE.Mesh(playerHullGeo, playerHullMat);
-    this.playerRoot.add(this.playerHullMesh);
-
-    const trimGeo = new THREE.BoxGeometry(8.15, 0.28, 6.0);
-    const trimMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
-    const trimMesh = new THREE.Mesh(trimGeo, trimMat);
-    trimMesh.position.set(0, 1.35, -3.5);
-    this.playerHullMesh.add(trimMesh);
-
-    const engineGeo = new THREE.BoxGeometry(3.4, 1.4, 0.6);
-    const engineMat = new THREE.MeshBasicMaterial({ color: 0x4cc9ff });
-    this.playerEngineGlow = new THREE.Mesh(engineGeo, engineMat);
-    this.playerEngineGlow.position.set(0, 0, 7.2);
-    this.playerHullMesh.add(this.playerEngineGlow);
-
-    this.sharedGeometries.push(playerHullGeo, trimGeo, engineGeo);
-    this.sharedMaterials.push(playerHullMat, trimMat, engineMat);
+    this.shipModels = new ShipModelLibrary(world.db.getShipModels());
+    this.playerModel = this.shipModels.create(world.db.getShip(world.player.shipId).model_id);
+    this.playerRoot.add(this.playerModel.root);
     this.scene.add(this.playerRoot);
 
     this.rebuildEffects(world);
 
     this.handleResizeBound = () => this.onResize();
     window.addEventListener('resize', this.handleResizeBound);
+  }
+
+  /** 熱重載後重建所有船艦模型；目標船會在下一幀依新資料補回來 */
+  rebuildShips(world: WorldSim): void {
+    for (const visual of this.targetVisuals.values()) this.removeTargetVisual(visual);
+    this.targetVisuals.clear();
+    this.playerRoot.remove(this.playerModel.root);
+    this.playerModel.dispose();
+    this.shipModels.dispose();
+    this.shipModels = new ShipModelLibrary(world.db.getShipModels());
+    this.playerModel = this.shipModels.create(world.db.getShip(world.player.shipId).model_id);
+    this.playerRoot.add(this.playerModel.root);
+  }
+
+  private removeTargetVisual(visual: TargetVisualEntry): void {
+    this.scene.remove(visual.root);
+    visual.model.dispose();
+    visual.shieldMat.dispose();
   }
 
   /** 重新建構速度線太空微塵與小行星（支援按 R 熱重載） */
@@ -259,8 +256,8 @@ export class SpaceRenderer {
       group.add(mesh);
     };
     const hull = new THREE.MeshStandardMaterial({ color: 0x8796a6, roughness: 0.7, metalness: 0.15 });
-    const strip = new THREE.MeshBasicMaterial({ color: 0x59d8ff });
-    const beacon = new THREE.MeshBasicMaterial({ color: 0xffb648 });
+    const strip = new THREE.MeshBasicMaterial({ color: glow(0x59d8ff) });
+    const beacon = new THREE.MeshBasicMaterial({ color: glow(0xffb648) });
     for (const part of cfg.parts) {
       add(part.center_m, part.half_m, hull);
       // 每個模組腰間一圈燈帶，遠看也分得出是人造物
@@ -319,30 +316,22 @@ export class SpaceRenderer {
     this.scene.add(instanced);
   }
 
-  private createTargetVisual(): TargetVisualEntry {
+  private createTargetVisual(modelId: string): TargetVisualEntry {
     const root = new THREE.Group();
-    const body = new THREE.Group();
-    root.add(body);
-    const hull = new THREE.Mesh(this.targetHullGeo, this.targetHullMat);
-    body.add(hull);
-
-    // 機鼻發光條（辨識前艙方向）
-    const nose = new THREE.Mesh(this.targetNoseGeo, this.targetAccentMat);
-    nose.position.set(0, 0.167, -1.04);
-    body.add(nose);
+    const model = this.shipModels.create(modelId);
+    root.add(model.root);
 
     // 護盾受擊波紋橢球外罩
     const shieldMat = createShieldMaterial();
     const shieldMesh = new THREE.Mesh(this.targetShieldGeo, shieldMat);
     root.add(shieldMesh);
 
-    return { root, body, shieldMesh, shieldMat, rippleAgeS: 10 };
+    return { root, model, shieldMesh, shieldMat, rippleAgeS: 10 };
   }
 
-  /** 讓靶船外觀與護盾罩大小跟著受擊範圍走（每幀同步，按 R 熱重載後立即生效） */
-  private syncTargetSize(visual: TargetVisualEntry, ship: ShipSim): void {
+  /** 護盾罩大小跟著受擊範圍走（每幀同步，按 R 熱重載後立即生效） */
+  private syncShieldSize(visual: TargetVisualEntry, ship: ShipSim): void {
     const { x, y, z } = ship.halfExtents;
-    visual.body.scale.set(x, y, z);
     visual.shieldMesh.scale.set(x * 1.45, y * 1.7, z * 1.25);
   }
 
@@ -365,7 +354,7 @@ export class SpaceRenderer {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.userData.dirs = dirs;
     const mat = new THREE.PointsMaterial({
-      color: 0xff9238,
+      color: glow(0xff9238),
       size: 3.0,
       transparent: true,
       opacity: 1,
@@ -402,17 +391,10 @@ export class SpaceRenderer {
     this.playerRoot.visible = p.alive;
     this.playerRoot.position.set(0, 0, 0);
     this.playerRoot.quaternion.set(p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w);
-    this.playerHullMesh.rotation.z = this.cameraMode === 'chase' ? p.bankDeg * DEG_TO_RAD : 0;
+    this.playerModel.root.rotation.z = this.cameraMode === 'chase' ? p.bankDeg * DEG_TO_RAD : 0;
 
-    // 後燃器開關時改變引擎發光與攝影機 FOV（68° ↔ 76° 平滑拉伸）
-    const engineMat = this.playerEngineGlow.material as THREE.MeshBasicMaterial;
-    engineMat.color.setHex(p.afterburnerActive ? 0xff7b29 : 0x4cc9ff);
-    this.playerEngineGlow.scale.set(
-      p.afterburnerActive ? 1.35 : 1.0,
-      p.afterburnerActive ? 1.35 : 1.0,
-      p.afterburnerActive ? 2.4 : 1.0,
-    );
-
+    // 尾焰跟著油門與後燃器變化，後燃器同時改變攝影機 FOV（68° ↔ 76° 平滑拉伸）
+    this.playerModel.setThrust(p.throttle, p.afterburnerActive);
     const targetFov = p.afterburnerActive ? 76 : 68;
     if (Math.abs(this.currentFov - targetFov) > 0.05) {
       this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-7 * frameDt));
@@ -423,7 +405,7 @@ export class SpaceRenderer {
     // 3. 依目前視角設定攝影機位置
     const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.playerRoot.quaternion);
     // 駕駛艙視角不畫自己的船身，否則機頭被陽光照亮時會變成一大片白
-    this.playerHullMesh.visible = this.cameraMode !== 'cockpit';
+    this.playerModel.root.visible = this.cameraMode !== 'cockpit';
     if (this.cameraMode === 'cockpit') {
       const camOffset = new THREE.Vector3(0, 2.35, -1.8).applyQuaternion(
         this.playerRoot.quaternion,
@@ -444,6 +426,10 @@ export class SpaceRenderer {
       this.camera.lookAt(camLookTarget);
     }
     this.camera.updateMatrixWorld();
+    // 稍微偏左上，正對鏡頭的面才有明暗差
+    this.camera.localToWorld(this.fillLight.position.set(-0.5, 0.6, 1));
+    this.fillLight.target.position.copy(this.camera.position);
+    this.fillLight.target.updateMatrixWorld();
 
     // 4. 更新速度線太空微塵（依玩家速度拉伸線段，呈現高速巡航與側滑方向感）
     if (this.dustLines) {
@@ -505,12 +491,13 @@ export class SpaceRenderer {
       activeTargetIds.add(target.id);
       let visual = this.targetVisuals.get(target.id);
       if (!visual) {
-        visual = this.createTargetVisual();
+        visual = this.createTargetVisual(world.db.getShip(target.shipId).model_id);
         this.targetVisuals.set(target.id, visual);
         this.scene.add(visual.root);
       }
       this.syncShipTransform(visual.root, target, px, py, pz);
-      this.syncTargetSize(visual, target);
+      this.syncShieldSize(visual, target);
+      visual.model.setThrust(target.throttle, target.afterburnerActive);
 
       if (visual.rippleAgeS < RIPPLE_DURATION_S) {
         visual.rippleAgeS += frameDt;
@@ -523,8 +510,7 @@ export class SpaceRenderer {
     }
     for (const [id, visual] of this.targetVisuals) {
       if (!activeTargetIds.has(id)) {
-        this.scene.remove(visual.root);
-        visual.shieldMat.dispose();
+        this.removeTargetVisual(visual);
         this.targetVisuals.delete(id);
       }
     }
@@ -773,8 +759,10 @@ export class SpaceRenderer {
       (this.asteroidMesh.material as THREE.Material).dispose();
     }
     for (const visual of this.targetVisuals.values()) {
-      visual.shieldMat.dispose();
+      this.removeTargetVisual(visual);
     }
+    this.playerModel.dispose();
+    this.shipModels.dispose();
     for (const pts of this.explosionMeshes.values()) {
       pts.geometry.dispose();
       (pts.material as THREE.Material).dispose();

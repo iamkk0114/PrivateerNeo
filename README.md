@@ -41,10 +41,10 @@ npm run build
 # 6. 敵機架數壓力測試頁（自動開瀏覽器，設定在 data/stress_test.json）
 npm run stress
 
-# 7. 船艦展示頁：15 艘船旋轉近看、挑造型（自動開瀏覽器，尺寸與配色在 data/ship_gallery.json）
+# 7. 船艦展示頁：11 艘船旋轉近看（自動開瀏覽器，尺寸與配色在 data/ship_gallery.json）
 npm run ships
 
-# 8. 檢查每艘船的面數，砲口會不會打到自己、推力線有沒有對準重心
+# 8. 檢查每艘船的面數，砲口會不會打到自己、推力線有沒有對準重心，遊戲的受擊範圍與砲口有沒有對上模型
 npm run ships:check
 
 # 9. 把船艦展示頁打包成免安裝的單一 HTML（dist/ship_gallery_single.html）
@@ -93,7 +93,7 @@ npm run ships:single
 PrivateerNeo/
 ├── index.html           網頁入口
 ├── stress.html          敵機架數壓力測試頁（不影響遊戲）
-├── ship_gallery.html    船艦展示頁（不影響遊戲；造型程式在 src/render/ships/）
+├── ship_gallery.html    船艦展示頁（和遊戲共用 src/render/ships/ 的模型）
 ├── package.json         指令與依賴
 ├── vite.config.ts       Vite 設定（開發時即時提供 data/*.json）
 ├── CLAUDE.md            給 AI 的開發規則

@@ -50,8 +50,12 @@ export interface ShipConfig {
   rated_load_u: number;
   capacitor_e: number;
   shield_max: number;
+  /** 外觀模型，對應 ship_gallery.json 的船艦 id */
+  model_id: string;
   /** 受擊範圍（OBB）半尺寸，公尺 */
   hit_half_extents_m: Vec3;
+  /** 各掛點的砲口位置（船體座標，公尺），順序同掛點；ships:check 會比對模型 */
+  muzzles_m: Vec3[];
   flight: FlightConfig;
   compartments: CompartmentConfig[];
   armor_safety_threshold_ratio: number;
@@ -310,8 +314,37 @@ export interface TargetPracticeConfig {
   };
 }
 
+/** data/ship_gallery.json 的單艘設定（遊戲與展示頁共用） */
+export interface ShipEntry {
+  id: string;
+  name: string;
+  length_m: number;
+  /** 細節貼圖重複一次涵蓋的長度；大船放大才不會密密麻麻 */
+  trim_tile_m: number;
+  palette: string;
+  worn: boolean;
+  seed: number;
+  /** 一句話造型重點 */
+  design: string;
+}
+
+export interface ShipGroup {
+  id: string;
+  name: string;
+  ships: ShipEntry[];
+}
+
+/** 色票：名稱 → 色碼 */
+export type ShipPalette = Readonly<Record<string, string>>;
+
+export interface ShipGalleryConfig {
+  palettes: Record<string, ShipPalette>;
+  groups: ShipGroup[];
+}
+
 export interface GameDataBundle {
   ships: Record<string, ShipConfig>;
+  ship_models: ShipGalleryConfig;
   weapons: Record<string, WeaponConfig>;
   equipment: EquipmentTable;
   power: PowerConfig;

@@ -6,7 +6,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { createNebulaSkybox, type NebulaSkyboxBundle } from '../nebula_skybox.ts';
-import { buildShip, type ShipEntry, type ShipGalleryConfig } from './ship_catalog.ts';
+import type { ShipEntry, ShipGalleryConfig } from '../../sim/types.ts';
+import { buildShip } from './ship_catalog.ts';
 import { buildShipMaterial, type ShipMaterialBundle } from './ship_material.ts';
 
 export type ViewName = 'hero' | 'front' | 'side' | 'top' | 'rear' | 'belly';
@@ -24,7 +25,7 @@ const VIEW_DIRS: Readonly<Record<ViewName, readonly [number, number, number]>> =
 const FOV_DEG = 32;
 const PERSON_HEIGHT_M = 1.8;
 
-/** 展示頁的 3D 場景：一次顯示一艘，或同派系五艘照真實比例並排 */
+/** 展示頁的 3D 場景：一次顯示一艘，或同派系各艘照真實比例並排 */
 export class GalleryScene {
   readonly controls: OrbitControls;
 

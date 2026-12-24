@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../../sim/rng.ts';
+import type { ShipPalette, Vec3 } from '../../sim/types.ts';
 
 export type P2 = readonly [number, number];
 export type P3 = readonly [number, number, number];
-/** 色票：名稱 → 色碼，內容在 data/ship_gallery.json */
-export type ShipPalette = Readonly<Record<string, string>>;
 
 /** 表面種類：[粗糙度, 金屬感, 自發光強度]；沒列在這裡的色名一律當烤漆 */
 const SURFACES: Readonly<Record<string, P3>> = {
@@ -35,6 +34,12 @@ interface Muzzle {
   pos: THREE.Vector3;
   dir: THREE.Vector3;
   r: number;
+}
+
+/** 引擎發光面 */
+export interface Nozzle {
+  pos: THREE.Vector3;
+  radius: number;
 }
 
 export interface PlaceOptions {
@@ -178,19 +183,6 @@ export class ShipBuilder {
     this.add(place(dropDegenerate(geo), pos, rot), color);
   }
 
-  /** 不規則石塊 */
-  rock(r: number, pos: P3, color: string, detail = 1): void {
-    const geo = new THREE.IcosahedronGeometry(r, detail);
-    const p = geo.getAttribute('position');
-    const [sx, sy, phase] = [this.rng.range(0.8, 1.2), this.rng.range(0.7, 1), this.rng.range(0, 6)];
-    for (let i = 0; i < p.count; i++) {
-      const [x, y, z] = [p.getX(i) / r, p.getY(i) / r, p.getZ(i) / r];
-      const k = 1 + 0.2 * Math.sin(x * 4 + phase) * Math.cos(y * 5 - phase) + 0.12 * Math.sin(z * 7 + phase * 2);
-      p.setXYZ(i, x * r * k * sx, y * r * k * sy, z * r * k);
-    }
-    this.add(place(geo, pos, [this.rng.range(0, 360), this.rng.range(0, 360), 0]), color);
-  }
-
   /** 兩點之間的方形樑 */
   beam(a: P3, b: P3, t: number, color: string): void {
     const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
@@ -331,14 +323,6 @@ export class ShipBuilder {
     }, pos, up < 0 ? [0, yaw, 180] : [0, yaw, 0]);
   }
 
-  /** 飛彈：彈體、彈頭、尾翼；pos 是中心 */
-  missile(pos: P3, r: number, len: number, body: string, tip: string): void {
-    const [x, y, z] = pos;
-    this.rev([[r, -len * 0.28], [r, len * 0.5]], pos, body, 8);
-    this.rev([[r * 0.12, -len * 0.5], [r * 0.7, -len * 0.4], [r, -len * 0.28]], pos, tip, 8);
-    for (const a of [45, 135]) this.box([r * 4.4, r * 0.2, len * 0.14], [x, y, z + len * 0.42], 'dark', { rot: [0, 0, a] });
-  }
-
   /** 環形框架：以 Z 軸為中心的方形斷面圓環 */
   hoop(radius: number, w: number, d: number, z: number, color: string, seg = 16): void {
     const rings = Array.from({ length: seg + 1 }, (_, i) => {
@@ -454,15 +438,38 @@ export class ShipBuilder {
     }
   }
 
-  /** 合併成單一幾何：置中、縮放到指定全長，並寫入配色與表面參數 */
-  build(palette: ShipPalette, lengthM: number, trimTileM: number): THREE.BufferGeometry {
+  /** 設計座標 → 成品座標的位移與縮放（置中、縮放到指定全長） */
+  private fit(lengthM: number): { mid: THREE.Vector3; scale: number } {
     const box = new THREE.Box3();
     for (const { geo } of this.parts) {
       geo.computeBoundingBox();
       box.union(geo.boundingBox as THREE.Box3);
     }
-    const mid = box.getCenter(new THREE.Vector3());
-    const scale = lengthM / (box.max.z - box.min.z);
+    return { mid: box.getCenter(new THREE.Vector3()), scale: lengthM / (box.max.z - box.min.z) };
+  }
+
+  /** 成品座標的砲口位置，左舷在前；要在 build() 之前呼叫 */
+  muzzlePoints(lengthM: number): Vec3[] {
+    const { mid, scale } = this.fit(lengthM);
+    return this.muzzles
+      .map(({ pos }) => pos.clone().sub(mid).multiplyScalar(scale))
+      .map(({ x, y, z }) => ({ x, y, z }))
+      .sort((a, b) => a.x - b.x);
+  }
+
+  /** 成品座標的引擎發光面：中心與半徑，用來接尾焰；要在 build() 之前呼叫 */
+  nozzles(lengthM: number): Nozzle[] {
+    const { mid, scale } = this.fit(lengthM);
+    return this.parts.filter((p) => p.color === 'engine').map(({ geo }) => {
+      const { min, max } = geo.boundingBox as THREE.Box3;
+      const pos = new THREE.Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, max.z).sub(mid).multiplyScalar(scale);
+      return { pos, radius: ((max.x - min.x) / 2) * scale };
+    });
+  }
+
+  /** 合併成單一幾何：置中、縮放到指定全長，並寫入配色與表面參數 */
+  build(palette: ShipPalette, lengthM: number, trimTileM: number): THREE.BufferGeometry {
+    const { mid, scale } = this.fit(lengthM);
 
     const total = this.parts.reduce((s, p) => s + p.geo.getAttribute('position').count, 0);
     const pos = new Float32Array(total * 3);
