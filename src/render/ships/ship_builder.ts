@@ -11,6 +11,7 @@ export type ShipPalette = Readonly<Record<string, string>>;
 const SURFACES: Readonly<Record<string, P3>> = {
   metal: [0.38, 0.85, 0],
   dark: [0.62, 0.55, 0],
+  stealth: [0.3, 0.45, 0],
   glass: [0.2, 0.5, 0],
   light: [0.5, 0, 2.6],
   light2: [0.5, 0, 2.6],
@@ -27,6 +28,13 @@ const CREASE_RAD = THREE.MathUtils.degToRad(32);
 interface Part {
   geo: THREE.BufferGeometry;
   color: string;
+}
+
+/** 砲口：位置、射向、彈道半徑（檢查射線會不會打到自己） */
+interface Muzzle {
+  pos: THREE.Vector3;
+  dir: THREE.Vector3;
+  r: number;
 }
 
 export interface PlaceOptions {
@@ -66,6 +74,7 @@ export function ring(w: number, h: number, n: number, y = 0, x = 0): P2[] {
 export class ShipBuilder {
   readonly rng: SeededRng;
   private readonly parts: Part[] = [];
+  private readonly muzzles: Muzzle[] = [];
 
   constructor(seed: number) {
     this.rng = new SeededRng(seed);
@@ -215,6 +224,28 @@ export class ShipBuilder {
     }
   }
 
+  /** 登記一個朝 -Z 射擊的砲口；pos 要在砲管最前端之外 */
+  muzzle(pos: P3, r: number): void {
+    this.muzzles.push({ pos: new THREE.Vector3(...pos), dir: new THREE.Vector3(0, 0, -1), r });
+  }
+
+  /** 回傳彈道會打到自己船身的砲口；中心與上下左右共五條射線 */
+  blockedMuzzles(): string[] {
+    const tris = this.collectTriangles(true);
+    return this.muzzles.flatMap(({ pos, dir, r }) => {
+      const side = new THREE.Vector3(0, 1, 0).cross(dir).normalize().multiplyScalar(r);
+      const up = dir.clone().cross(side);
+      const starts = [new THREE.Vector3(), side, side.clone().negate(), up, up.clone().negate()].map((o) => o.add(pos));
+      const hit = starts.map((s) => castRay(tris, s, dir)).find(Boolean);
+      const text = (v: THREE.Vector3) => v.toArray().map((n) => n.toFixed(2)).join(', ');
+      return hit ? [`砲口 (${text(pos)}) 打到 (${text(hit.point)})`] : [];
+    });
+  }
+
+  get muzzleCount(): number {
+    return this.muzzles.length;
+  }
+
   /** 引擎：外殼、收口環、內凹噴口與發光核心；pos 是噴口平面中心 */
   engine(pos: P3, r: number, len: number, shell: string, seg = 16, petals = 0): void {
     this.rev(
@@ -239,6 +270,7 @@ export class ShipBuilder {
     const [x, y, z] = pos;
     this.box([r * 3, r * 3.4, len * 0.42], pos, body, { bevel: r * 0.7 });
     const front = z - len * 0.21;
+    this.muzzle([x, y, front - len * 0.6], r);
     this.cyl(r, r * 1.15, len * 0.5, [x, y, front - len * 0.25], 'metal', seg);
     this.rev(
       [[r * 1.5, -len * 0.58], [r * 1.5, -len * 0.48], [r * 1.1, -len * 0.46]],
@@ -264,6 +296,7 @@ export class ShipBuilder {
         const x = (i - (barrels - 1) / 2) * s * 0.5;
         this.cyl(s * 0.09, s * 0.12, s * 1.7, [x, s * 0.56, -s * 1.6], 'metal', 8);
         this.cyl(s * 0.14, s * 0.14, s * 0.3, [x, s * 0.56, -s * 2.4], 'dark', 8);
+        this.muzzle([x, s * 0.56, -s * 2.6], s * 0.09);
       }
       this.box([s * 0.3, s * 0.1, s * 0.12], [0, s * 0.95, -s * 0.35], 'light');
     }, pos, up < 0 ? [0, yaw, 180] : [0, yaw, 0]);
@@ -327,15 +360,22 @@ export class ShipBuilder {
 
   /** 把一組零件整體旋轉後搬到指定位置 */
   group(fn: () => void, pos: P3, rot?: P3): void {
-    const mark = this.parts.length;
+    const [mark, gunMark] = [this.parts.length, this.muzzles.length];
     fn();
     for (const part of this.parts.slice(mark)) place(part.geo, pos, rot);
+    const euler = new THREE.Euler(...((rot ?? [0, 0, 0]).map(THREE.MathUtils.degToRad) as [number, number, number]));
+    for (const m of this.muzzles.slice(gunMark)) {
+      m.pos.applyEuler(euler).add(new THREE.Vector3(...pos));
+      m.dir.applyEuler(euler);
+    }
   }
 
   /** 右舷做好一份，左舷自動鏡射 */
   mirror(fn: () => void): void {
-    const mark = this.parts.length;
+    const [mark, gunMark] = [this.parts.length, this.muzzles.length];
     fn();
+    const flip = new THREE.Vector3(-1, 1, 1);
+    for (const m of this.muzzles.slice(gunMark)) this.muzzles.push({ pos: m.pos.clone().multiply(flip), dir: m.dir.clone().multiply(flip), r: m.r });
     for (const { geo, color } of this.parts.slice(mark)) {
       const copy = geo.clone().scale(-1, 1, 1);
       flipWinding(copy);
@@ -448,8 +488,8 @@ export class ShipBuilder {
     this.parts.push({ geo, color });
   }
 
-  private collectTriangles(): Float32Array {
-    const solid = this.parts.filter((p) => !PLAIN.has(p.color));
+  private collectTriangles(everything = false): Float32Array {
+    const solid = this.parts.filter((p) => everything || !PLAIN.has(p.color));
     const out = new Float32Array(solid.reduce((s, p) => s + p.geo.getAttribute('position').count * 3, 0));
     let at = 0;
     for (const { geo } of solid) {
