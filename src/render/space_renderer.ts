@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { leadPoint } from '../sim/autopilot.ts';
 import { DEG_TO_RAD, inverseRotateVec3ByQuat, subVec3 } from '../sim/math.ts';
 import { SeededRng } from '../sim/rng.ts';
 import type { Vec3 } from '../sim/types.ts';
@@ -27,6 +28,8 @@ export interface TargetOverlayState {
   edgeYPct: number;
   edgeAngleDeg: number;
   leadVisible: boolean;
+  /** 火控自動校正生效中，現在開火會射向預判點 */
+  leadLocked: boolean;
   leadXPct: number;
   leadYPct: number;
 }
@@ -654,6 +657,7 @@ export class SpaceRenderer {
         edgeYPct: 50,
         edgeAngleDeg: 0,
         leadVisible: false,
+        leadLocked: false,
         leadXPct: 50,
         leadYPct: 50,
       };
@@ -686,17 +690,10 @@ export class SpaceRenderer {
     const edgeYPct = Math.max(8, Math.min(90, 50 + dirY * 41));
     const edgeAngleDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
 
-    // 前置預判點（Lead Pip）：兩次迭代估算子彈飛行時間
+    // 前置預判點（Lead Pip）：和火控自動校正用同一個算法
     const projSpeed = Math.max(p.getActiveWeapon()?.projectile_speed_mps ?? 0, 100);
-    const relVel = new THREE.Vector3(
-      t.velocity.x - p.velocity.x,
-      t.velocity.y - p.velocity.y,
-      t.velocity.z - p.velocity.z,
-    );
-    let tof = nearest.distanceM / projSpeed;
-    const leadPos = relPos.clone().addScaledVector(relVel, tof);
-    tof = leadPos.length() / projSpeed;
-    leadPos.copy(relPos).addScaledVector(relVel, tof);
+    const { offset } = leadPoint(p, t, projSpeed);
+    const leadPos = new THREE.Vector3(offset.x, offset.y, offset.z);
 
     const leadCam = leadPos.clone().applyMatrix4(this.camera.matrixWorldInverse);
     const leadNdc = leadPos.clone().project(this.camera);
@@ -719,6 +716,7 @@ export class SpaceRenderer {
       edgeYPct,
       edgeAngleDeg,
       leadVisible,
+      leadLocked: p.isAimAssisted(t),
       leadXPct,
       leadYPct,
     };

@@ -202,6 +202,7 @@ export class HudView {
         this.leadPipEl.style.left = `${targetOverlay.leadXPct.toFixed(2)}%`;
         this.leadPipEl.style.top = `${targetOverlay.leadYPct.toFixed(2)}%`;
         this.leadPipEl.classList.toggle('ballistic', weapon?.type === 'ballistic');
+        this.leadPipEl.classList.toggle('locked', targetOverlay.leadLocked);
       } else {
         this.leadPipEl.classList.add('hidden');
       }

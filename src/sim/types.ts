@@ -24,6 +24,8 @@ export interface FlightConfig {
   accel_mps2: number;
   turn_rate_dps: number;
   turn_ramp_s: number;
+  /** 偏航／俯仰的反應曲線指數：1 為線性，越大則輕點轉得越細，滿舵轉速不變 */
+  turn_response_exponent: number;
   throttle_change_per_s: number;
   assist_accel_mps2: number;
   assist_recover_accel_mps2: number;
@@ -96,6 +98,8 @@ export interface EquipmentItemConfig {
   energy_e_per_s?: number;
   detection_range_m?: number;
   base_error_deg?: number;
+  /** 預判點在船頭這個角度內時，固定武器自動射向預判點 */
+  aim_assist_deg?: number;
   extra_fixed_load_e_per_s?: number;
   performance_mult?: number;
 }
