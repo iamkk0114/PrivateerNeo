@@ -95,6 +95,23 @@ export const AXIS_META_LIST: Array<{ id: AxisActionId; label: string }> = [
 ];
 
 const STORAGE_KEY = 'privateer_neo_input_bindings_v1';
+/** 存檔內的預設配置版本；2 = 偏航改 Q/E、翻滾改 A/D */
+const LAYOUT_VERSION = 2;
+
+type SavedBindings = Partial<InputBindings> & { layout_version?: number };
+
+/** 舊版存檔若偏航／翻滾仍是當時的預設鍵，就跟著換成新預設；自行改過的鍵不動 */
+function migrateYawRollKeys(actions: InputBindings['actions'], defaults: InputBindings['actions']): void {
+  const isOldDefault =
+    actions.yaw_left.keyboard === 'KeyA' &&
+    actions.yaw_right.keyboard === 'KeyD' &&
+    actions.roll_left.keyboard === 'KeyQ' &&
+    actions.roll_right.keyboard === 'KeyE';
+  if (!isOldDefault) return;
+  for (const id of ['yaw_left', 'yaw_right', 'roll_left', 'roll_right'] as const) {
+    actions[id].keyboard = defaults[id].keyboard;
+  }
+}
 
 export function createDefaultBindings(): InputBindings {
   return {
@@ -102,12 +119,12 @@ export function createDefaultBindings(): InputBindings {
     actions: {
       throttle_up: { keyboard: 'KeyW', gamepadButton: 7 }, // RT
       throttle_down: { keyboard: 'KeyS', gamepadButton: 6 }, // LT
-      yaw_left: { keyboard: 'KeyA', gamepadButton: null },
-      yaw_right: { keyboard: 'KeyD', gamepadButton: null },
+      yaw_left: { keyboard: 'KeyQ', gamepadButton: null },
+      yaw_right: { keyboard: 'KeyE', gamepadButton: null },
       pitch_up: { keyboard: 'ArrowDown', gamepadButton: null },
       pitch_down: { keyboard: 'ArrowUp', gamepadButton: null },
-      roll_left: { keyboard: 'KeyQ', gamepadButton: 4 }, // LB
-      roll_right: { keyboard: 'KeyE', gamepadButton: 5 }, // RB
+      roll_left: { keyboard: 'KeyA', gamepadButton: 4 }, // LB
+      roll_right: { keyboard: 'KeyD', gamepadButton: 5 }, // RB
       fire_primary: { keyboard: 'Space', gamepadButton: 0 }, // A / Cross
       switch_weapon: { keyboard: 'KeyF', gamepadButton: 2 }, // X / Square
       afterburner: { keyboard: 'ShiftLeft', gamepadButton: 1 }, // B / Circle
@@ -143,10 +160,12 @@ export function loadBindings(): InputBindings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<InputBindings>;
+    const parsed = JSON.parse(raw) as SavedBindings;
+    const actions = { ...createDefaultBindings().actions, ...(parsed.actions ?? {}) };
+    if ((parsed.layout_version ?? 1) < LAYOUT_VERSION) migrateYawRollKeys(actions, defaults.actions);
     return {
       deadzone: typeof parsed.deadzone === 'number' ? parsed.deadzone : defaults.deadzone,
-      actions: { ...defaults.actions, ...(parsed.actions ?? {}) },
+      actions,
       axes: { ...defaults.axes, ...(parsed.axes ?? {}) },
     };
   } catch {
@@ -156,7 +175,7 @@ export function loadBindings(): InputBindings {
 
 export function saveBindings(bindings: InputBindings): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(bindings));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...bindings, layout_version: LAYOUT_VERSION }));
   } catch {
     // 忽略無痕模式或儲存空間受限錯誤
   }
