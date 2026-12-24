@@ -1,0 +1,77 @@
+{
+  "_comment": "船艦展示頁（ship_gallery.html）專用設定，不影響遊戲。length_m 是全長（公尺），造型會等比縮放；palettes 是各零件的顏色。",
+  "palettes": {
+    "pirate": {
+      "hull": "#9a5a3c", "hull2": "#5f4a42", "patch": "#c08a3e", "patch2": "#6d7f7c", "accent": "#a8231c",
+      "metal": "#a89c90", "dark": "#2c2624", "glass": "#1a1210",
+      "light": "#ff2a18", "light2": "#ff6a1e", "window": "#ffb070", "engine": "#ff7a2a"
+    },
+    "pirate_stealth": {
+      "stealth": "#3d3431", "stealth2": "#544039", "patch": "#8a4a30", "accent": "#a8231c",
+      "metal": "#7d7068", "dark": "#1b1717", "glass": "#120d0d",
+      "light": "#ff2014", "light2": "#ff5a1e", "window": "#ff9a60", "engine": "#ff4a1c"
+    },
+    "zealot": {
+      "iron": "#4a3c3a", "iron2": "#6e4436", "bone": "#d9c9a4", "cloth": "#8e1a1a",
+      "metal": "#b3a493", "dark": "#231c1b", "glass": "#150f0e",
+      "light": "#ff3018", "light2": "#ff8a2a", "window": "#ffb070", "engine": "#ff5a20"
+    },
+    "merchant": {
+      "hull": "#e6e0d0", "hull2": "#a9a79e", "accent": "#f0a912",
+      "metal": "#b9b8b2", "dark": "#33332f", "glass": "#16242c",
+      "light": "#ffb52e", "light2": "#ffd070", "window": "#ffe6a8", "engine": "#8fd0ff",
+      "cargo1": "#c4532e", "cargo2": "#2f6f8f", "cargo3": "#dfa21a", "cargo4": "#5d7a45", "cargo5": "#cfcabb",
+      "ore": "#8a6a52", "ore2": "#5f5048", "crystal": "#58c4b4"
+    },
+    "military": {
+      "hull": "#74898e", "hull2": "#465960", "accent": "#0f6f78",
+      "metal": "#aeb9bb", "dark": "#22292d", "glass": "#0f2228",
+      "light": "#2ff0c8", "light2": "#3f8cff", "window": "#d6fff4", "engine": "#5cd8ff"
+    },
+    "patrol": {
+      "hull": "#d3dbdb", "hull2": "#4d6472", "accent": "#0e5d8a",
+      "metal": "#aeb9bb", "dark": "#22292d", "glass": "#0f2228",
+      "light": "#2ff0c8", "light2": "#3f7cff", "window": "#f2fffb", "engine": "#5cd8ff"
+    },
+    "mercenary": {
+      "hull": "#6d7672", "hull2": "#434a4a", "accent": "#e07a1f", "accent2": "#8b8f5a", "mark": "#f2efe2",
+      "metal": "#b0aca2", "dark": "#24272a", "glass": "#10201f",
+      "light": "#38f0a8", "light2": "#36c8ff", "window": "#d6fff4", "engine": "#62e0d0"
+    }
+  },
+  "groups": [
+    {
+      "id": "pirates",
+      "name": "敵機",
+      "ships": [
+        { "id": "pirate_interceptor", "name": "輕型攔截機", "length_m": 9.5, "trim_tile_m": 4, "palette": "pirate", "worn": true, "seed": 11, "design": "一具過大的引擎前面硬接窄座艙，前掠刀翼，左右補丁不對稱。" },
+        { "id": "pirate_raider", "name": "雙砲突襲機", "length_m": 11, "trim_tile_m": 4, "palette": "pirate", "worn": true, "seed": 12, "design": "兩門比機身還長的重砲，用倒海鷗翼架在兩側，砲下掛彈鼓。" },
+        { "id": "pirate_gunboat", "name": "重裝砲艇", "length_m": 18, "trim_tile_m": 5, "palette": "pirate", "worn": true, "seed": 13, "design": "厚箱體外掛一塊塊裝甲板，背部與腹部各一座砲塔，五具引擎。" },
+        { "id": "pirate_ambusher", "name": "隱匿伏擊機", "length_m": 12, "trim_tile_m": 5, "palette": "pirate_stealth", "worn": true, "seed": 14, "design": "低矮的大切面飛翼，引擎藏在機背凹槽，只露出細細的紅色燈縫。" },
+        { "id": "zealot_ram", "name": "狂熱派衝撞艦", "length_m": 21, "trim_tile_m": 5, "palette": "zealot", "worn": true, "seed": 15, "design": "黑鐵撞角配骨白尖牙，肋骨籠裡露出爐火，船尾立著光環。" }
+      ]
+    },
+    {
+      "id": "merchants",
+      "name": "中立商船",
+      "ships": [
+        { "id": "merchant_hauler", "name": "小型貨車", "length_m": 14, "trim_tile_m": 5, "palette": "merchant", "worn": false, "seed": 21, "design": "大窗駕駛艙拖著方正貨箱，兩側引擎艙，底下有滑橇。" },
+        { "id": "merchant_container", "name": "貨櫃船", "length_m": 56, "trim_tile_m": 13, "palette": "merchant", "worn": false, "seed": 22, "design": "中央桁架夾著兩層彩色貨櫃，留了幾個空位，船尾四具引擎。" },
+        { "id": "merchant_tanker", "name": "液態槽船", "length_m": 49, "trim_tile_m": 12, "palette": "merchant", "worn": false, "seed": 23, "design": "四顆球形儲槽坐在托架上，管線一路接到船尾。" },
+        { "id": "merchant_ore", "name": "礦石船", "length_m": 47, "trim_tile_m": 12, "palette": "merchant", "worn": false, "seed": 24, "design": "敞開的礦斗看得到礦石，船首有破碎滾筒和機械臂，艦橋偏右。" },
+        { "id": "merchant_liner", "name": "客運船", "length_m": 41, "trim_tile_m": 11, "palette": "merchant", "worn": false, "seed": 25, "design": "圓潤船身加整排亮窗，上層有玻璃觀景穹頂。" }
+      ]
+    },
+    {
+      "id": "military",
+      "name": "軍隊／傭兵",
+      "ships": [
+        { "id": "military_patrol", "name": "巡邏機", "length_m": 11.5, "trim_tile_m": 5, "palette": "patrol", "worn": false, "seed": 31, "design": "短胖機身，背上有感測圓盤和藍綠警示燈，下顎一對探照燈。" },
+        { "id": "military_fighter", "name": "制空戰鬥機", "length_m": 15, "trim_tile_m": 5, "palette": "military", "worn": false, "seed": 32, "design": "鴨翼加切尖三角翼，外傾雙垂尾，翼尖與翼下共六枚飛彈。" },
+        { "id": "military_striker", "name": "重型攻擊機", "length_m": 18, "trim_tile_m": 6, "palette": "military", "worn": false, "seed": 33, "design": "寬扁厚翼掛八枚飛彈，前後雙座艙，下顎與機背各一座砲塔。" },
+        { "id": "military_frigate", "name": "護衛艦", "length_m": 64, "trim_tile_m": 15, "palette": "military", "worn": false, "seed": 34, "design": "長艦身配階梯式艦橋，四座雙管主砲，兩舷有機庫口。" },
+        { "id": "mercenary_custom", "name": "傭兵改裝機", "length_m": 13.5, "trim_tile_m": 5, "palette": "mercenary", "worn": false, "seed": 35, "design": "退役軍機底子，右翼掛迴轉機砲，左翼是拆來的前掠翼加飛彈莢艙。" }
+      ]
+    }
+  ]
+}

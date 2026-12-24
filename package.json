@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "stress": "vite --open /stress.html",
+    "ships": "vite --open /ship_gallery.html",
+    "ships:single": "tsx tools/build_ship_gallery.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

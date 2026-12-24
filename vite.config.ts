@@ -14,6 +14,8 @@ function serveAndCopyDataPlugin(): Plugin {
     name: 'privateer-data-dir',
     configureServer(server) {
       server.middlewares.use('/data', (req, res, next) => {
+        // 程式用 import 讀 JSON 時交給 Vite 轉成模組
+        if (/[?&]import\b/.test(req.url ?? '')) return next();
         const rawUrl = (req.url ?? '/').split('?')[0];
         const safeRel = path.normalize(rawUrl).replace(/^(\.\.(\/|\\|$))+/, '');
         const filePath = path.join(dataDir, safeRel);
@@ -39,8 +41,8 @@ export default defineConfig({
   plugins: [serveAndCopyDataPlugin()],
   build: {
     rollupOptions: {
-      // index.html 是遊戲；stress.html 是敵機架數壓力測試頁
-      input: ['index.html', 'stress.html'].map((f) => path.resolve(__dirname, f)),
+      // index.html 是遊戲；stress.html 是敵機架數壓力測試頁；ship_gallery.html 是船艦展示頁
+      input: ['index.html', 'stress.html', 'ship_gallery.html'].map((f) => path.resolve(__dirname, f)),
     },
   },
   server: {

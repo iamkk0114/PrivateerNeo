@@ -40,6 +40,12 @@ npm run build
 
 # 6. 敵機架數壓力測試頁（自動開瀏覽器，設定在 data/stress_test.json）
 npm run stress
+
+# 7. 船艦展示頁：15 艘船旋轉近看、挑造型（自動開瀏覽器，尺寸與配色在 data/ship_gallery.json）
+npm run ships
+
+# 8. 把船艦展示頁打包成免安裝的單一 HTML（dist/ship_gallery_single.html）
+npm run ships:single
 ```
 
 > Windows PowerShell 若因執行原則無法直接呼叫 `npm`，改用 `npm.cmd` 即可（例如 `npm.cmd run dev`）。
@@ -84,6 +90,7 @@ npm run stress
 PrivateerNeo/
 ├── index.html           網頁入口
 ├── stress.html          敵機架數壓力測試頁（不影響遊戲）
+├── ship_gallery.html    船艦展示頁（不影響遊戲；造型程式在 src/render/ships/）
 ├── package.json         指令與依賴
 ├── vite.config.ts       Vite 設定（開發時即時提供 data/*.json）
 ├── CLAUDE.md            給 AI 的開發規則
