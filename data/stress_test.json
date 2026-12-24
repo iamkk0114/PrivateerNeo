@@ -1,0 +1,19 @@
+{
+  "_comment": "壓力測試頁（stress.html）專用設定，不影響遊戲。改完存檔後重新整理頁面即可。",
+  "ship_counts": [20, 50, 100],
+  "_limit_note": "「找出上限」會接著往上測，某一列低於 pass_fps 就停；60 Hz 螢幕實測常是 59.x，所以門檻留一點餘裕",
+  "limit_counts": [200, 500, 1000, 2000],
+  "pass_fps": 57,
+  "settle_s": 1.0,
+  "sample_s": 2.5,
+  "_model_note": "精細模型的面數由這幾項決定，頁面會顯示實際面數",
+  "model": { "radial_segments": 28, "length_segments": 30, "greeble_count": 70 },
+  "sprite": { "azimuth_steps": 16, "elevation_steps": 4, "cell_px": 256 },
+  "box_face_px": 512,
+  "distance_min_m": 35.0,
+  "distance_max_m": 400.0,
+  "orbit_radius_min_m": 8.0,
+  "orbit_radius_max_m": 25.0,
+  "ship_speed_mps": 40.0,
+  "seed": 1993
+}

@@ -37,6 +37,9 @@ npm run sim:loop
 
 # 5. 型別檢查與正式建置
 npm run build
+
+# 6. 敵機架數壓力測試頁（自動開瀏覽器，設定在 data/stress_test.json）
+npm run stress
 ```
 
 > Windows PowerShell 若因執行原則無法直接呼叫 `npm`，改用 `npm.cmd` 即可（例如 `npm.cmd run dev`）。
@@ -80,6 +83,7 @@ npm run build
 ```text
 PrivateerNeo/
 ├── index.html           網頁入口
+├── stress.html          敵機架數壓力測試頁（不影響遊戲）
 ├── package.json         指令與依賴
 ├── vite.config.ts       Vite 設定（開發時即時提供 data/*.json）
 ├── CLAUDE.md            給 AI 的開發規則
