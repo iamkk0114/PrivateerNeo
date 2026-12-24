@@ -369,9 +369,9 @@ export interface GameDataBundle {
 /** 船艦控制輸入（每幀餵給 ShipSim，與鍵盤／手把／AI 完全解耦） */
 export interface ShipControlInput {
   throttleAxis: number; // -1 (S) ~ +1 (W)
-  yawAxis: number; // -1 (D 右轉) ~ +1 (A 左轉)
+  yawAxis: number; // -1 (E 右轉) ~ +1 (Q 左轉)
   pitchAxis: number; // -1 (↑ 低頭) ~ +1 (↓ 抬頭)
-  rollAxis: number; // -1 (E 右滾) ~ +1 (Q 左滾)
+  rollAxis: number; // -1 (D 右滾) ~ +1 (A 左滾)
   afterburner: boolean;
   firePrimary: boolean;
   toggleFlightAssistJustPressed: boolean;

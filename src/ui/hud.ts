@@ -125,7 +125,7 @@ export class HudView {
       </div>
 
       <div class="controls-hint">
-        W/S 油門 · A/D 偏航 · ↑/↓ 俯仰 · Q/E 翻滾 · Space 開火 · Z 能量模式 · X 護盾 · Shift 後燃器 · J 躍遷 · N 導航點 · G 降落 · V 視角 · Esc 全部按鍵
+        W/S 油門 · Q/E 偏航 · ↑/↓ 俯仰 · A/D 翻滾 · Space 開火 · Z 能量模式 · X 護盾 · Shift 後燃器 · J 躍遷 · N 導航點 · G 降落 · V 視角 · Esc 全部按鍵
       </div>
     `;
 
