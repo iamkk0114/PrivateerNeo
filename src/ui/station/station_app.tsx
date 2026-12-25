@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { DataDB } from '../../sim/data_db.ts';
 import type { GameSession } from '../../sim/game_session.ts';
 import { HangarScreen } from './hangar_screen.tsx';
+import { HangarStage } from './hangar_stage.tsx';
 import { MarketScreen } from './market_screen.tsx';
 import { OutfitScreen } from './outfit_screen.tsx';
 
@@ -20,6 +21,9 @@ const SCREENS: Array<{ id: ScreenId; title: string }> = [
   { id: 'market', title: '商品交易所' },
   { id: 'outfit', title: '改裝廠' },
 ];
+
+/** 停機坪招牌上的字；固定同一個物件，場景才不會每次重畫都重建 */
+const DOOR_SIGNS = { market: '商品交易所', outfit: '改裝廠' } as const;
 
 export function formatCr(n: number): string {
   return `${Math.round(n).toLocaleString()} Cr`;
@@ -53,7 +57,17 @@ function StationApp({ db, session, onLaunch }: { db: DataDB; session: GameSessio
         </button>
       </header>
       <main className="station-body">
-        {screen === 'hangar' && <HangarScreen db={db} session={session} refresh={refresh} />}
+        {/* 切到其他畫面時只隱藏，回來不必重建 3D 場景 */}
+        <div className="hangar" hidden={screen !== 'hangar'}>
+          <HangarStage
+            db={db}
+            shipId={state.ship.shipId}
+            active={screen === 'hangar'}
+            signs={DOOR_SIGNS}
+            onEnter={setScreen}
+          />
+          <HangarScreen db={db} session={session} refresh={refresh} />
+        </div>
         {screen === 'market' && <MarketScreen db={db} session={session} refresh={refresh} />}
         {screen === 'outfit' && <OutfitScreen db={db} session={session} refresh={refresh} />}
       </main>

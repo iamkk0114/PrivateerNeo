@@ -907,9 +907,70 @@ body,
   height: 100%;
 }
 
-.hangar-scene {
+.hangar[hidden] {
+  display: none;
+}
+
+.hangar-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #05080d;
+}
+
+.hangar-canvas,
+.hangar-canvas canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
+}
+
+.hangar-failed {
+  padding: 24px;
+}
+
+/* 疊在 3D 門上的透明按鈕 */
+.station .hangar-door,
+.station .hangar-door:hover:not(:disabled) {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.hangar-door-shape {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.hangar-door:hover .hangar-door-shape,
+.hangar-door:focus-visible .hangar-door-shape {
+  opacity: 0.09;
+}
+
+.hangar-door-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  padding: 5px 12px;
+  white-space: nowrap;
+  color: #04121e;
+  font-weight: 700;
+  background: #d8ecff;
+  border-radius: 4px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.hangar-door:hover .hangar-door-tag,
+.hangar-door:focus-visible .hangar-door-tag {
+  opacity: 1;
 }
 
 .panel {

@@ -7,6 +7,7 @@ import type {
   EquipmentItemConfig,
   EquipmentTable,
   GameDataBundle,
+  HangarSceneConfig,
   LoadClassConfig,
   MarketConfig,
   PowerConfig,
@@ -124,6 +125,10 @@ export class DataDB {
 
   getStation(): StationConfig {
     return this.bundle.station;
+  }
+
+  getHangar(): HangarSceneConfig {
+    return this.bundle.hangar;
   }
 
   getStart(): StartConfig {

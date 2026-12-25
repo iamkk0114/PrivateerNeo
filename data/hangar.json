@@ -1,0 +1,33 @@
+{
+  "_comment": "停機坪場景（固定鏡頭的即時 3D）。只影響畫面，不影響模擬。座標單位公尺：地板 y = 0，機庫口在 -z，鏡頭在 +z。造型在 src/render/station/hangar_model.ts。",
+  "max_fps": 30,
+  "exposure": 1.0,
+  "camera": {
+    "position_m": { "x": 0, "y": 3.4, "z": 20 },
+    "look_at_m": { "x": 0, "y": 4.0, "z": -8 },
+    "fov_deg": 42,
+    "_min_aspect_note": "畫面寬高比低於此值時自動拉大視角，讓左右兩扇門都留在畫面內",
+    "min_aspect": 1.72
+  },
+  "ship": { "position_m": { "x": 0, "y": 0, "z": -2 }, "_yaw_note": "0 = 船頭朝機庫口，180 = 船頭朝鏡頭", "yaw_deg": 212 },
+  "beacon": { "period_s": 1.8, "min_ratio": 0.12 },
+  "sign_brightness": 1.5,
+  "sign_brightness_hover": 2.6,
+  "lights": {
+    "environment_ratio": 0.3,
+    "ambient": 0.35,
+    "key_candela": 1500,
+    "fill_candela": 260,
+    "door_candela": 110,
+    "background_ratio": 1.6
+  },
+  "colors": { "market": "#ffb648", "outfit": "#4fd2ff", "beacon": "#ff7a22", "field": "#3f9dff" },
+  "trim_tile_m": 9,
+  "palette": {
+    "wall": "#5d6b78", "wall2": "#3a4653", "floor": "#4a545e", "floor2": "#39424b", "line": "#e0a23c",
+    "metal": "#9aa5ad", "dark": "#1f262d", "accent": "#e0a23c", "glass": "#13222c",
+    "light": "#cfe8ff", "light2": "#ffb648", "window": "#8fd0ff", "heat": "#4fd2ff", "engine": "#8fd0ff",
+    "cargo1": "#b4532f", "cargo2": "#2f6f8f", "cargo3": "#c9952a", "cargo4": "#5d7a45",
+    "suit1": "#d9702a", "suit2": "#3f7f9f", "skin": "#c89878"
+  }
+}

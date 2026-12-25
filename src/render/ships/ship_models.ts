@@ -21,6 +21,8 @@ interface ModelAsset {
 /** 一艘放進場景的船：船身一次繪製，每個噴口一道尾焰 */
 export class ShipModel {
   readonly root = new THREE.Group();
+  /** 船身（不含尾焰），用來量外框或開陰影 */
+  readonly hull: THREE.Mesh;
   private readonly plumes: THREE.Mesh[];
   private readonly plumeMat = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -30,7 +32,8 @@ export class ShipModel {
   });
 
   constructor(asset: ModelAsset, material: THREE.Material, plumeGeo: THREE.BufferGeometry) {
-    this.root.add(new THREE.Mesh(asset.geometry, material));
+    this.hull = new THREE.Mesh(asset.geometry, material);
+    this.root.add(this.hull);
     this.plumes = asset.nozzles.map(({ pos, radius }) => {
       const plume = new THREE.Mesh(plumeGeo, this.plumeMat);
       plume.position.copy(pos);
@@ -65,12 +68,17 @@ export class ShipModelLibrary {
 
   create(modelId: string): ShipModel {
     const asset = this.asset(modelId);
-    let bundle = this.materials.get(asset.worn);
+    return new ShipModel(asset, this.material(asset.worn), this.plumeGeo);
+  }
+
+  /** 共用的船身材質；停機坪場景也用這一份 */
+  material(worn: boolean): THREE.Material {
+    let bundle = this.materials.get(worn);
     if (!bundle) {
-      bundle = buildShipMaterial(asset.worn ? 8 : 7, asset.worn);
-      this.materials.set(asset.worn, bundle);
+      bundle = buildShipMaterial(worn ? 8 : 7, worn);
+      this.materials.set(worn, bundle);
     }
-    return new ShipModel(asset, bundle.material, this.plumeGeo);
+    return bundle.material;
   }
 
   private asset(modelId: string): ModelAsset {

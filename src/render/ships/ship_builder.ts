@@ -467,9 +467,9 @@ export class ShipBuilder {
     });
   }
 
-  /** 合併成單一幾何：置中、縮放到指定全長，並寫入配色與表面參數 */
-  build(palette: ShipPalette, lengthM: number, trimTileM: number): THREE.BufferGeometry {
-    const { mid, scale } = this.fit(lengthM);
+  /** 合併成單一幾何並寫入配色與表面參數；船艦會置中、縮放到指定全長，lengthM 給 null 則保留原座標（場景用） */
+  build(palette: ShipPalette, lengthM: number | null, trimTileM: number): THREE.BufferGeometry {
+    const { mid, scale } = lengthM === null ? { mid: new THREE.Vector3(), scale: 1 } : this.fit(lengthM);
 
     const total = this.parts.reduce((s, p) => s + p.geo.getAttribute('position').count, 0);
     const pos = new Float32Array(total * 3);
