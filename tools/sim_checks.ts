@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { addCargo, countContainers, getFreeContainers, getFreeVolumeL } from '../src/sim/cargo.ts';
-import { leadPoint } from '../src/sim/autopilot.ts';
+import { leadPoint, steerToward } from '../src/sim/autopilot.ts';
 import { collisionDamage } from '../src/sim/collision.ts';
 import type { DataDB } from '../src/sim/data_db.ts';
 import { GameSession } from '../src/sim/game_session.ts';
@@ -235,6 +235,28 @@ check('護盾歸零且分區裝甲低於 30%：逃跑，之後躍遷離開', () 
   ai.ship.armor.front = 40;
   runUntil(world, 1, () => ai.state === 'flee');
   runUntil(world, 60, () => world.pirates.size === 0);
+});
+check('貼近纏鬥時不超過纏鬥速度；玩家逃跑時全速追', () => {
+  const topSpeedNear = (turnToward: 1 | -1): number => {
+    const { world, ai } = pirateWorld(0);
+    runUntil(world, 60, () => ai.state === 'attack');
+    let nearS = 0;
+    let top = 0;
+    for (let t = 0; t < 60 && ai.hostile && world.player.alive; t += DT) {
+      const rel = subVec3(ai.ship.position, world.player.position);
+      const { yawAxis, pitchAxis } = steerToward(world.player, scaleVec3(rel, turnToward));
+      world.step(DT, { ...IDLE_INPUT, yawAxis, pitchAxis, throttleAxis: turnToward === 1 ? -1 : 1 });
+      nearS = lengthVec3(rel) < db.getBehavior('pirate').tuning.close_range_m ? nearS + DT : 0;
+      // 剛進入近距離時還在減速，等 4 秒再量
+      if (nearS > 4) top = Math.max(top, lengthVec3(ai.ship.velocity));
+    }
+    return top;
+  };
+  const limit = db.getBehavior('pirate').tuning.dogfight_speed_mps;
+  const dogfight = topSpeedNear(1);
+  const chase = topSpeedNear(-1);
+  assert.ok(dogfight > 0 && dogfight <= limit + 1, `纏鬥 ${dogfight}`);
+  assert.ok(chase > limit + 20, `追擊 ${chase}`);
 });
 check('同伴被擊毀：剩下的海盜逃跑', () => {
   const world = new WorldSim(db, 7);

@@ -210,6 +210,10 @@ export interface BehaviorTable {
     break_off_distance_m: number;
     /** 進入 close_range_m 後的接近速度；越小開火窗口越長 */
     attack_closing_mps: number;
+    /** 纏鬥時（close_range_m 內與拉開時）的速度上限 */
+    dogfight_speed_mps: number;
+    /** 玩家連續背對這麼久就當成逃跑，解除纏鬥速度上限、全速追擊 */
+    pursuit_after_s: number;
     break_off_time_s: number;
     reengage_distance_m: number;
     afterburner_min_distance_m: number;

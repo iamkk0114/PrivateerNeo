@@ -70,6 +70,8 @@ export class PirateAi {
   private stateTimeS = 0;
   private detected = false;
   private outOfReachS = 0;
+  /** 玩家連續背對這艘船多久；夠久才算逃跑，繞圈時短暫背對不算 */
+  private playerRunningS = 0;
   private lootedCr = 0;
   private breakOffDir: Vec3 = vec3(0, 0, -1);
   private aimError = { yaw: 0, pitch: 0, leftS: 0 };
@@ -94,6 +96,8 @@ export class PirateAi {
     const { ship } = this;
     const toPlayer = subVec3(ctx.player.position, ship.position);
     const dist = lengthVec3(toPlayer);
+    const facingAway = dotVec3(getForward(ctx.player.rotation), toPlayer) > 0;
+    this.playerRunningS = facingAway ? this.playerRunningS + dt : 0;
 
     if (!ctx.player.alive && this.state !== 'leave') this.setState('leave');
     if (this.isLowHull() && !['flee', 'leave'].includes(this.state)) {
@@ -114,7 +118,7 @@ export class PirateAi {
         ) {
           this.setState('attack');
         }
-        return this.fly(ctx, this.breakOffDir, 1, false);
+        return this.fly(ctx, this.breakOffDir, this.closeRangeSpeedRatio(), false);
       case 'loot':
         return this.stepLoot(ctx);
       case 'flee':
@@ -276,7 +280,7 @@ export class PirateAi {
       );
       this.breakOffDir = normalizeVec3(addVec3(getForward(this.ship.rotation), away));
       this.setState('break_off');
-      return this.fly(ctx, this.breakOffDir, 1, false);
+      return this.fly(ctx, this.breakOffDir, this.closeRangeSpeedRatio(), false);
     }
 
     const aim = this.applyAimError(
@@ -290,7 +294,11 @@ export class PirateAi {
     const speedRatio =
       dist > t.close_range_m
         ? 1
-        : clamp((playerAway + t.attack_closing_mps) / this.ship.getMaxSpeedMps(), 0.1, 1);
+        : clamp(
+            (playerAway + t.attack_closing_mps) / this.ship.getMaxSpeedMps(),
+            0.1,
+            this.closeRangeSpeedRatio(),
+          );
     const input = this.fly(
       ctx,
       aim,
@@ -300,6 +308,13 @@ export class PirateAi {
     const { errorRad } = steerToward(this.ship, aim);
     input.firePrimary = dist < t.fire_range_m && errorRad < t.fire_cone_deg * DEG_TO_RAD;
     return input;
+  }
+
+  /** 近距離的油門上限：纏鬥時放慢讓玩家咬得住，玩家逃跑時才全速追 */
+  private closeRangeSpeedRatio(): number {
+    const t = this.table.tuning;
+    if (this.playerRunningS >= t.pursuit_after_s) return 1;
+    return Math.min(1, t.dogfight_speed_mps / this.ship.getMaxSpeedMps());
   }
 
   private stepLoot(ctx: PirateContext): ShipControlInput {
