@@ -104,7 +104,7 @@ PrivateerNeo/
 │   ├── power.json       電力規則
 │   ├── behaviors/       海盜行為表
 │   ├── encounters.json  遭遇生成與脫離
-│   ├── system.json      星系、導航點、小行星、漂流貨櫃
+│   ├── system.json      星系、導航點、小石塊與小行星、漂流貨櫃
 │   ├── station.json     太空站外形、降落與罰款
 │   ├── commodities.json、market.json  商品、行情與折抵
 │   ├── strings_zh_tw.json  遊戲文字

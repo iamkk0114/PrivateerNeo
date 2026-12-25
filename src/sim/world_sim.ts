@@ -85,7 +85,10 @@ export class WorldSim {
   public projectiles: ActiveProjectile[] = [];
   public explosions: ExplosionEvent[] = [];
   public recentHits: HitLogEntry[] = [];
+  /** 會撞上、會擋子彈的小行星 */
   public asteroids: Asteroid[] = [];
+  /** 純點綴的小石塊：船與子彈直接穿過，AI 也不閃避 */
+  public rocks: Asteroid[] = [];
   public containers: CargoContainer[] = [];
   /** 海盜 AI，以船的 id 對應；不在這裡的 targets 是練習靶船 */
   public readonly pirates = new Map<string, PirateAi>();
@@ -125,7 +128,7 @@ export class WorldSim {
     this.rng = new SeededRng(seed);
     this.player = new ShipSim(db, 'player', 'hauler_starter', true, playerInstance);
 
-    this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
+    this.placeRocks();
     this.encounterInS = this.rng.range(...db.getEncounters().first_delay_s);
 
     this.station = pilot ? new StationControl(db, pilot, this.emit) : null;
@@ -139,8 +142,14 @@ export class WorldSim {
       for (const target of this.targets) {
         target.applyData(false);
       }
-      this.asteroids = generateAsteroids(db.getSystem().asteroid_fields);
+      this.placeRocks();
     });
+  }
+
+  private placeRocks(): void {
+    const system = this.db.getSystem();
+    this.asteroids = generateAsteroids(system.asteroid_fields);
+    this.rocks = generateAsteroids(system.rock_fields);
   }
 
   /** 進站或重來時呼叫：不再接收熱重載通知 */

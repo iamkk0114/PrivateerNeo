@@ -158,6 +158,22 @@ check('正面撞上小行星：前艙受損、護盾吸收一半、船被彈開�
   near(p.shield, 240, 1, '護盾');
   assert.ok(p.position.z > -30, `船應停在小行星外，z=${p.position.z}`);
 });
+check('小石塊只是點綴：船直接穿過，不減速也不扣血', () => {
+  const world = new WorldSim(db, 1);
+  assert.ok(world.rocks.length > 0);
+  world.targets = [];
+  world.asteroids = [];
+  world.rocks = [{ position: { x: 0, y: 0, z: -60 }, radiusM: 30, spin: { x: 0, y: 0, z: 0 } }];
+  const p = world.player;
+  const armor = p.armor.front;
+  p.throttle = 0.4;
+  p.speedMps = 100;
+  p.velocity = { x: 0, y: 0, z: -100 };
+  for (let t = 0; t < 1.2; t += DT) world.step(DT, IDLE_INPUT);
+  assert.ok(p.position.z < -95, `船應穿過石塊，z=${p.position.z}`);
+  assert.equal(p.armor.front, armor);
+  assert.equal(p.shield, p.shieldMax);
+});
 check('小船撞大船時小船傷得重', () => {
   const world = new WorldSim(db, 1);
   world.targetOrbitEnabled = false;
