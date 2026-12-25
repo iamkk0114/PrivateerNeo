@@ -297,6 +297,28 @@ export interface StationConfig {
   parts: Array<{ center_m: Vec3; half_m: Vec3 }>;
 }
 
+/** 太空站停機坪場景；純外觀，模擬不使用 */
+export interface HangarSceneConfig {
+  max_fps: number;
+  exposure: number;
+  camera: { position_m: Vec3; look_at_m: Vec3; fov_deg: number; min_aspect: number };
+  ship: { position_m: Vec3; yaw_deg: number };
+  beacon: { period_s: number; min_ratio: number };
+  sign_brightness: number;
+  sign_brightness_hover: number;
+  lights: {
+    environment_ratio: number;
+    ambient: number;
+    key_candela: number;
+    fill_candela: number;
+    door_candela: number;
+    background_ratio: number;
+  };
+  colors: { market: string; outfit: string; beacon: string; field: string };
+  trim_tile_m: number;
+  palette: ShipPalette;
+}
+
 export interface StartConfig {
   ship_id: string;
   money_cr: number;
@@ -367,6 +389,7 @@ export interface GameDataBundle {
   behaviors: Record<string, BehaviorTable>;
   encounters: EncounterConfig;
   station: StationConfig;
+  hangar: HangarSceneConfig;
   start: StartConfig;
   market: MarketConfig;
   load_classes: { classes: LoadClassConfig[] };
