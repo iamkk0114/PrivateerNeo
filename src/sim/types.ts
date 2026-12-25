@@ -261,7 +261,10 @@ export interface AsteroidFieldConfig {
 export interface SystemConfig {
   jump_arrival_speed_mps: number;
   nav_points: NavPointConfig[];
+  /** 會撞上的小行星 */
   asteroid_fields: AsteroidFieldConfig[];
+  /** 可直接穿過的小石塊 */
+  rock_fields: AsteroidFieldConfig[];
   drift_cargo: {
     nav_id: string;
     containers: [number, number];

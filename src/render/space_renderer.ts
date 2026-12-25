@@ -10,6 +10,7 @@ import type { Vec3 } from '../sim/types.ts';
 import type { ShipSim } from '../sim/ship_sim.ts';
 import type { WorldSim } from '../sim/world_sim.ts';
 import { createNebulaSkybox, type NebulaSkyboxBundle } from './nebula_skybox.ts';
+import { RockField } from './rock_field.ts';
 import { createShieldMaterial } from './shield_shader.ts';
 import { ShipModelLibrary, type ShipModel } from './ships/ship_models.ts';
 
@@ -91,15 +92,13 @@ export class SpaceRenderer {
   private readonly containerMat: THREE.MeshStandardMaterial;
   private readonly targetShieldGeo: THREE.SphereGeometry;
 
-  // 速度線太空微塵與小行星
+  // 速度線太空微塵、小石塊與小行星
   private dustLines: THREE.LineSegments | null = null;
   private dustBasePositions: Float32Array = new Float32Array(0);
   private dustFieldSize = 240;
   private stationGroup: THREE.Group | null = null;
   private stationMaterials: THREE.Material[] = [];
-  private asteroidMesh: THREE.InstancedMesh | null = null;
-  private asteroidMatrices: THREE.Matrix4[] = [];
-  private readonly scratchMatrix = new THREE.Matrix4();
+  private rockFields: RockField[] = [];
 
   private readonly handleResizeBound: () => void;
 
@@ -212,7 +211,7 @@ export class SpaceRenderer {
     visual.shieldMat.dispose();
   }
 
-  /** 重新建構速度線太空微塵與小行星（支援按 R 熱重載） */
+  /** 重新建構速度線太空微塵、小石塊與小行星（支援按 R 熱重載） */
   rebuildEffects(world: WorldSim): void {
     const effects = world.db.getEffects();
 
@@ -243,7 +242,7 @@ export class SpaceRenderer {
     this.dustLines = new THREE.LineSegments(dustGeo, dustMat);
     this.scene.add(this.dustLines);
 
-    this.rebuildAsteroids(world);
+    this.rebuildRocks(world);
     this.rebuildStation(world);
   }
 
@@ -286,37 +285,19 @@ export class SpaceRenderer {
     this.stationGroup = null;
   }
 
-  /** 小行星（InstancedMesh）：位置與半徑直接讀模擬層，所見即所撞 */
-  private rebuildAsteroids(world: WorldSim): void {
-    if (this.asteroidMesh) {
-      this.scene.remove(this.asteroidMesh);
-      this.asteroidMesh.geometry.dispose();
-      (this.asteroidMesh.material as THREE.Material).dispose();
+  /** 可穿過的小石塊與會撞上的小行星，都直接讀模擬層 */
+  private rebuildRocks(world: WorldSim): void {
+    this.disposeRocks();
+    this.rockFields = [new RockField(world.rocks, true), new RockField(world.asteroids, false)];
+    for (const field of this.rockFields) this.scene.add(field.root);
+  }
+
+  private disposeRocks(): void {
+    for (const field of this.rockFields) {
+      this.scene.remove(field.root);
+      field.dispose();
     }
-    const geo = new THREE.IcosahedronGeometry(1, 1);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.92,
-      metalness: 0.08,
-      flatShading: true,
-    });
-    const instanced = new THREE.InstancedMesh(geo, mat, world.asteroids.length);
-    instanced.frustumCulled = false;
-    const rng = new SeededRng(4242);
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-    this.asteroidMatrices = world.asteroids.map((a, i) => {
-      dummy.rotation.set(a.spin.x, a.spin.y, a.spin.z);
-      dummy.scale.setScalar(a.radiusM);
-      dummy.updateMatrix();
-      const shade = rng.range(0.2, 0.46);
-      color.setRGB(shade * 1.08, shade, shade * 0.9);
-      instanced.setColorAt(i, color);
-      return dummy.matrix.clone();
-    });
-    if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
-    this.asteroidMesh = instanced;
-    this.scene.add(instanced);
+    this.rockFields = [];
   }
 
   private createTargetVisual(modelId: string): TargetVisualEntry {
@@ -471,16 +452,8 @@ export class SpaceRenderer {
       attr.needsUpdate = true;
     }
 
-    // 5. 更新小行星位置（Camera-relative）
-    if (this.asteroidMesh) {
-      const mat = this.scratchMatrix;
-      world.asteroids.forEach((a, i) => {
-        mat.copy(this.asteroidMatrices[i]);
-        mat.setPosition(a.position.x - px, a.position.y - py, a.position.z - pz);
-        this.asteroidMesh?.setMatrixAt(i, mat);
-      });
-      this.asteroidMesh.instanceMatrix.needsUpdate = true;
-    }
+    // 5. 更新小石塊與小行星位置（Camera-relative）
+    for (const field of this.rockFields) field.update(p.position);
 
     if (this.stationGroup && world.station) {
       const s = world.station.position;
@@ -752,10 +725,7 @@ export class SpaceRenderer {
       this.dustLines.geometry.dispose();
       (this.dustLines.material as THREE.Material).dispose();
     }
-    if (this.asteroidMesh) {
-      this.asteroidMesh.geometry.dispose();
-      (this.asteroidMesh.material as THREE.Material).dispose();
-    }
+    this.disposeRocks();
     for (const visual of this.targetVisuals.values()) {
       this.removeTargetVisual(visual);
     }
