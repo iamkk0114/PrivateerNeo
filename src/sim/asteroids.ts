@@ -9,7 +9,7 @@ export interface Asteroid {
   spin: Vec3;
 }
 
-/** 依固定種子產生小行星帶；畫面與碰撞共用同一份清單 */
+/** 依固定種子產生小行星帶或小石塊區；畫面與模擬共用同一份清單 */
 export function generateAsteroids(fields: AsteroidFieldConfig[]): Asteroid[] {
   const out: Asteroid[] = [];
   for (const f of fields) {

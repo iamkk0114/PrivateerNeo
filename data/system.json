@@ -19,25 +19,26 @@
       { "commodity": "electronics", "weight": 1 }
     ]
   },
-  "asteroid_fields": [
+  "asteroid_fields": [],
+  "rock_fields": [
     {
-      "_comment": "漂流貨櫃區外圍的小行星。seed 固定，每次位置一樣。clear_radius_m 內不生成，避免壓在導航點上。",
+      "_comment": "純點綴的小石塊，船與子彈直接穿過；要會撞上的大型小行星請放 asteroid_fields（欄位相同）。seed 固定，每次位置一樣。clear_radius_m 內不生成，避免壓在導航點上。",
       "seed": 12345,
-      "count": 150,
+      "count": 2500,
       "center_m": { "x": 0, "y": 600, "z": -12000 },
-      "extent_m": 3000,
-      "clear_radius_m": 350,
-      "radius_min_m": 5,
-      "radius_max_m": 45
+      "extent_m": 2000,
+      "clear_radius_m": 100,
+      "radius_min_m": 1,
+      "radius_max_m": 6
     },
     {
       "seed": 777,
-      "count": 50,
+      "count": 1300,
       "center_m": { "x": 10500, "y": -400, "z": -5500 },
-      "extent_m": 2200,
-      "clear_radius_m": 350,
-      "radius_min_m": 5,
-      "radius_max_m": 30
+      "extent_m": 1600,
+      "clear_radius_m": 100,
+      "radius_min_m": 1,
+      "radius_max_m": 5
     }
   ]
 }
